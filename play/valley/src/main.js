@@ -20,6 +20,9 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Static-ish scene: refresh the shadow map every few frames instead of every frame.
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.86;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -27,7 +30,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xb9d2e2, 0.0022);
 
-const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 4500);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 4500);
 camera.position.set(175, 125, 265);
 
 const controls = new OrbitControls(camera, canvas);
@@ -75,6 +78,7 @@ const starMat = new THREE.PointsMaterial({
   transparent: true,
   opacity: 0,
   depthWrite: false,
+  fog: false,
 });
 const stars = new THREE.Points(starGeo, starMat);
 scene.add(stars);
@@ -92,6 +96,7 @@ const moonGlowMat = new THREE.SpriteMaterial({
   opacity: 0,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
+  fog: false,
 });
 const moonGlow = new THREE.Sprite(moonGlowMat);
 moonGlow.scale.set(150, 150, 1);
@@ -214,38 +219,27 @@ const hemiGroundDay = new THREE.Color(0x6b5a3e);
 const hemiGroundNight = new THREE.Color(0x090c11);
 const sunDir = new THREE.Vector3();
 const tmpColor = new THREE.Color();
+const SKY_DAY = { elev: 42, turb: 2.2, ray: 2.3, mie: 0.0035, g: 0.82 };
+const SKY_DUSK = { elev: 4, turb: 8.5, ray: 3.4, mie: 0.02, g: 0.86 };
+const SKY_NIGHT = { elev: -40, turb: 0.25, ray: 0.03, mie: 0.0002, g: 0.55 };
+const skyState = { elev: 0, turb: 0, ray: 0, mie: 0, g: 0 };
 
 function applyLighting(night, time) {
-  const a = { elev: 42, turb: 2.2, ray: 2.3, mie: 0.0035, g: 0.82 };
-  const b = { elev: 4, turb: 8.5, ray: 3.4, mie: 0.02, g: 0.86 };
-  const c = { elev: -40, turb: 0.25, ray: 0.03, mie: 0.0002, g: 0.55 };
-  let state;
-  if (night < 0.58) {
-    const t = night / 0.58;
-    state = {
-      elev: lerp(a.elev, b.elev, t),
-      turb: lerp(a.turb, b.turb, t),
-      ray: lerp(a.ray, b.ray, t),
-      mie: lerp(a.mie, b.mie, t),
-      g: lerp(a.g, b.g, t),
-    };
-  } else {
-    const t = (night - 0.58) / 0.42;
-    state = {
-      elev: lerp(b.elev, c.elev, t),
-      turb: lerp(b.turb, c.turb, t),
-      ray: lerp(b.ray, c.ray, t),
-      mie: lerp(b.mie, c.mie, t),
-      g: lerp(b.g, c.g, t),
-    };
-  }
+  const from = night < 0.58 ? SKY_DAY : SKY_DUSK;
+  const to = night < 0.58 ? SKY_DUSK : SKY_NIGHT;
+  const t = night < 0.58 ? night / 0.58 : (night - 0.58) / 0.42;
+  skyState.elev = lerp(from.elev, to.elev, t);
+  skyState.turb = lerp(from.turb, to.turb, t);
+  skyState.ray = lerp(from.ray, to.ray, t);
+  skyState.mie = lerp(from.mie, to.mie, t);
+  skyState.g = lerp(from.g, to.g, t);
 
-  skyU.turbidity.value = state.turb;
-  skyU.rayleigh.value = state.ray;
-  skyU.mieCoefficient.value = state.mie;
-  skyU.mieDirectionalG.value = state.g;
+  skyU.turbidity.value = skyState.turb;
+  skyU.rayleigh.value = skyState.ray;
+  skyU.mieCoefficient.value = skyState.mie;
+  skyU.mieDirectionalG.value = skyState.g;
 
-  const phi = THREE.MathUtils.degToRad(90 - state.elev);
+  const phi = THREE.MathUtils.degToRad(90 - skyState.elev);
   const theta = THREE.MathUtils.degToRad(140);
   sunDir.setFromSphericalCoords(1, phi, theta);
   skyU.sunPosition.value.copy(sunDir);
@@ -294,6 +288,8 @@ document.getElementById('tour-btn')?.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (event) => {
+  if (event.repeat) return;
+  if (event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
   const key = event.key.toLowerCase();
   if (key === '1') { stopTour(); flyTo('overview'); }
   if (key === '2') { stopTour(); flyTo('factory'); }
@@ -323,6 +319,10 @@ canvas.addEventListener('pointermove', (event) => {
   if (Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 6) pointerMoved = true;
 });
 canvas.addEventListener('pointerup', (event) => {
+  if (event.button !== 0) {
+    pointerDown = null;
+    return;
+  }
   if (!pointerDown || pointerMoved) {
     pointerDown = null;
     return;
@@ -331,10 +331,12 @@ canvas.addEventListener('pointerup', (event) => {
   pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(environment.labelSprites, false);
-  if (hits.length > 0) {
+  // Near labels fade to transparent; ignore those invisible hit areas.
+  const hit = raycaster.intersectObjects(environment.labelSprites, false)
+    .find((h) => (h.object.material?.opacity ?? 1) > 0.08);
+  if (hit) {
     stopTour();
-    flyTo(hits[0].object.userData.view, 1.9);
+    flyTo(hit.object.userData.view, 1.9);
   }
 });
 
@@ -353,8 +355,10 @@ window.addEventListener('resize', () => {
 /* ------------------------------------------------------------------ */
 const loading = document.getElementById('loading');
 const fpsEl = document.getElementById('fps');
+const statusEl = document.getElementById('status-phase');
 let frames = 0;
 let fpsTimer = 0;
+let shadowTick = 0;
 
 setTimeout(() => {
   loading?.classList.add('hidden');
@@ -367,12 +371,14 @@ setTimeout(() => {
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, 0.05);
   const time = clock.elapsedTime;
 
   currentNight = damp(currentNight, targetNight, 1.9, dt);
   if (Math.abs(currentNight - targetNight) < 0.001) currentNight = targetNight;
   applyLighting(currentNight, time);
+  river.setFog?.(scene.fog.color, scene.fog.density);
 
   environment.update(time, dt, currentNight);
   for (const label of environment.labelSprites) {
@@ -406,18 +412,20 @@ function animate() {
   }
 
   controls.update();
+  shadowTick++;
+  if (shadowTick % 3 === 0) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
 
   frames++;
-  fpsTimer += dt;
+  // Use the unclamped delta so a genuinely slow frame is not reported as 20 FPS.
+  fpsTimer += rawDt;
   if (fpsTimer > 0.6 && fpsEl) {
     fpsEl.textContent = String(Math.round(frames / fpsTimer));
     frames = 0;
     fpsTimer = 0;
   }
 
-  const status = document.getElementById('status-phase');
-  if (status) status.textContent = PHASES[phaseIndex].label;
+  if (statusEl) statusEl.textContent = PHASES[phaseIndex].label;
 }
 
 animate();

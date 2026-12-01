@@ -553,7 +553,8 @@ export function createEnvironment() {
   const group = new THREE.Group();
   const rng = createRng(31);
 
-  const groundGeo = new THREE.PlaneGeometry(1000, 1000, 380, 380);
+  // 260x260 keeps the river carve smooth while cutting ground triangles by ~53%.
+  const groundGeo = new THREE.PlaneGeometry(1000, 1000, 260, 260);
   groundGeo.rotateX(-Math.PI / 2);
   const groundPos = groundGeo.attributes.position;
   for (let i = 0; i < groundPos.count; i++) {

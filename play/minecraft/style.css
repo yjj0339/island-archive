@@ -662,6 +662,7 @@ body.low-health #status-bar {
 .hunger-seg.half { background: linear-gradient(90deg, #e8a84c 50%, rgba(120, 150, 180, 0.28) 50%); }
 #hunger-text { min-width: 38px; text-align: right; letter-spacing: 0.04em; }
 body.creative-mode #hunger-wrap { display: none; }
+body.creative-mode #status-bar { display: none; }
 
 #hotbar-wrap {
   position: absolute; left: 50%; bottom: 22px;

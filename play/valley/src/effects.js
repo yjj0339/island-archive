@@ -15,12 +15,15 @@ const smokeVertex = /* glsl */ `
 
 const smokeFragment = /* glsl */ `
   uniform vec3 uColor;
+  uniform float uOpacity;
   varying float vAlpha;
   void main() {
     vec2 c = gl_PointCoord - 0.5;
     float d = length(c);
     float a = smoothstep(0.5, 0.06, d);
-    gl_FragColor = vec4(uColor, a * vAlpha);
+    gl_FragColor = vec4(uColor, a * vAlpha * uOpacity);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -45,12 +48,13 @@ export function createSmoke({
     positions[i * 3] = origin.x + (Math.random() - 0.5) * spread;
     positions[i * 3 + 1] = origin.y + (initial ? Math.random() * 6 : Math.random() * 0.3);
     positions[i * 3 + 2] = origin.z + (Math.random() - 0.5) * spread;
-    velocities[i] = new THREE.Vector3((Math.random() - 0.5) * drift, rise * (0.7 + Math.random() * 0.6), (Math.random() - 0.5) * drift);
+    velocities[i].set((Math.random() - 0.5) * drift, rise * (0.7 + Math.random() * 0.6), (Math.random() - 0.5) * drift);
     maxLives[i] = 3.5 + Math.random() * 3.2;
     lives[i] = initial ? Math.random() * maxLives[i] : 0;
     sizes[i] = size * (0.62 + Math.random() * 0.85);
   };
 
+  for (let i = 0; i < count; i++) velocities.push(new THREE.Vector3());
   for (let i = 0; i < count; i++) reset(i, true);
 
   const geometry = new THREE.BufferGeometry();
@@ -127,7 +131,7 @@ export function createSparks({ count = 110, origin = new THREE.Vector3(), power 
     positions[i * 3] = origin.x;
     positions[i * 3 + 1] = origin.y;
     positions[i * 3 + 2] = origin.z;
-    velocities[i] = new THREE.Vector3(
+    velocities[i].set(
       (Math.random() - 0.5) * power,
       Math.random() * power * 0.75,
       (Math.random() - 0.5) * power
@@ -136,6 +140,7 @@ export function createSparks({ count = 110, origin = new THREE.Vector3(), power 
     alphas[i] = 1;
   };
 
+  for (let i = 0; i < count; i++) velocities.push(new THREE.Vector3());
   for (let i = 0; i < count; i++) {
     reset(i);
     lives[i] = Math.random() * 0.8;

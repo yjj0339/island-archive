@@ -4,6 +4,9 @@ import { beltTexture, concreteTexture, corrugatedTexture, metalTexture, signText
 import { createPerson, idlePerson } from './person.js';
 import { makeCanvasTexture, setShadows } from './utils.js';
 
+const agvPoint = new THREE.Vector3();
+const agvTangent = new THREE.Vector3();
+
 const COLORS = {
   steel: 0x46505c,
   dark: 0x242a31,
@@ -873,8 +876,8 @@ export function createFactory() {
 
     // AGV pallet shuttle
     agvT = (agvT + dt * 0.02) % 1;
-    const agvP = agvCurve.getPointAt(agvT);
-    const agvTan = agvCurve.getTangentAt(agvT);
+    const agvP = agvCurve.getPointAt(agvT, agvPoint);
+    const agvTan = agvCurve.getTangentAt(agvT, agvTangent);
     agv.position.set(agvP.x, 0.02 + Math.sin(time * 2.4) * 0.01, agvP.z);
     const agvHeading = Math.atan2(agvTan.x, agvTan.z);
     let agvDelta = agvHeading - agv.rotation.y;

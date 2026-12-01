@@ -100,13 +100,14 @@ export function createCabin() {
   const gableShape = new THREE.Shape();
   gableShape.moveTo(-5, 0);
   gableShape.lineTo(5, 0);
-  gableShape.lineTo(0, 3.1);
+  gableShape.lineTo(0, 2.74);
   gableShape.closePath();
   const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.3, bevelEnabled: false });
   for (const side of [-1, 1]) {
     const gable = new THREE.Mesh(gableGeo, plankMat);
     gable.rotation.y = Math.PI / 2;
-    gable.position.set(side * 7.15, 5.05, 0);
+    // Base at the top wall log (4.87); apex lands on the roof ridge (7.60).
+    gable.position.set(side * 7.15, 4.86, 0);
     gable.castShadow = true;
     group.add(gable);
   }

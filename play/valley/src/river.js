@@ -25,6 +25,8 @@ const waterFragment = /* glsl */ `
   uniform vec3 uSunColor;
   uniform vec3 uSkyColor;
   uniform vec2 uBridgePos;
+  uniform vec3 uFogColor;
+  uniform float uFogDensity;
   varying vec3 vWorldPos;
 
   float hash(vec2 p) {
@@ -125,12 +127,20 @@ const waterFragment = /* glsl */ `
     float flicker = 0.68 + 0.32 * vnoise(vec2(t * 1.5, vWorldPos.x * 0.5));
     col += vec3(1.0, 0.56, 0.24) * lantern * uNight * flicker * (0.16 + 0.3 * lace);
 
+    // Match the scene's exponential fog so the distant river blends into the valley.
+    float fogDepth = length(cameraPosition - vWorldPos);
+    float fogFactor = 1.0 - exp(-pow(fogDepth * uFogDensity, 2.0));
+    col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
     float alpha = mix(0.58, 0.72, shore) + fres * 0.16 + foam * 0.25;
     gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
+
+const riverPoint = new THREE.Vector3();
+const riverTangent = new THREE.Vector3();
 
 function angleDelta(a, b) {
   let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
@@ -299,6 +309,8 @@ export function createRiver() {
     uSunColor: { value: new THREE.Color(0xfff0cf) },
     uSkyColor: { value: new THREE.Color(0xbfe0f4) },
     uBridgePos: { value: new THREE.Vector2(BRIDGE.x, (BRIDGE.zStart + BRIDGE.zEnd) * 0.5) },
+    uFogColor: { value: new THREE.Color(0xb9d2e2) },
+    uFogDensity: { value: 0.0022 },
   };
   const water = new THREE.Mesh(
     ribbonGeometry(riverCurve, RIVER.width, { y: RIVER.waterY, segments: 240 }),
@@ -758,8 +770,8 @@ export function createRiver() {
       school.t += school.speed * school.dirSign * step;
       if (school.t > 1) school.t -= 1;
       if (school.t < 0) school.t += 1;
-      const p = riverCurve.getPointAt(school.t);
-      const tan = riverCurve.getTangentAt(school.t);
+      const p = riverCurve.getPointAt(school.t, riverPoint);
+      const tan = riverCurve.getTangentAt(school.t, riverTangent);
       tmpSide.set(-tan.z, 0, tan.x).normalize();
       const targetX = p.x + tmpSide.x * school.lane;
       const targetZ = p.z + tmpSide.z * school.lane;
@@ -878,8 +890,8 @@ export function createRiver() {
       d.t += d.speed * step;
       if (d.t > 1) d.t -= 1;
       if (d.t < 0) d.t += 1;
-      const p = riverCurve.getPointAt(d.t);
-      const tan = riverCurve.getTangentAt(d.t);
+      const p = riverCurve.getPointAt(d.t, riverPoint);
+      const tan = riverCurve.getTangentAt(d.t, riverTangent);
       tmpSide.set(-tan.z, 0, tan.x).normalize();
       const x = p.x + tmpSide.x * d.lane;
       const z = p.z + tmpSide.z * d.lane;
@@ -1002,8 +1014,8 @@ export function createRiver() {
     for (const leaf of leaves) {
       leaf.t += leaf.speed * step;
       if (leaf.t > 1) leaf.t -= 1;
-      const p = riverCurve.getPointAt(leaf.t);
-      const tan = riverCurve.getTangentAt(leaf.t);
+      const p = riverCurve.getPointAt(leaf.t, riverPoint);
+      const tan = riverCurve.getTangentAt(leaf.t, riverTangent);
       tmpSide.set(-tan.z, 0, tan.x).normalize();
       leaf.mesh.position.set(
         p.x + tmpSide.x * leaf.lane,
@@ -1043,5 +1055,10 @@ export function createRiver() {
     for (const glow of lanternGlows) glow.material.opacity = night * 0.75;
   }
 
-  return { group, update };
+  function setFog(color, density) {
+    waterUniforms.uFogColor.value.copy(color);
+    waterUniforms.uFogDensity.value = density;
+  }
+
+  return { group, update, setFog };
 }

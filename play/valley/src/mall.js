@@ -12,6 +12,9 @@ import {
 } from './textures.js';
 import { createRng, setShadows } from './utils.js';
 
+const mallPoint = new THREE.Vector3();
+const mallTangent = new THREE.Vector3();
+
 export function createMall() {
   const group = new THREE.Group();
   group.position.set(60, 0, 88);
@@ -1522,7 +1525,8 @@ export function createMall() {
     paintGeo(new THREE.ConeGeometry(0.76, 1.0, 12).translate(0, 2.02, 0), 0x35603c),
     paintGeo(new THREE.ConeGeometry(0.52, 0.85, 12).translate(0, 2.55, 0), 0x3d6a43),
   ]);
-  tree.position.y = 0.35;
+  // Trunk already starts at y≈0.355 (podium top); a 0.35 offset made it float.
+  tree.position.y = 0;
   feature.add(tree);
   const treeLightMat = new THREE.MeshStandardMaterial({
     color: 0xffe6b8,
@@ -1827,8 +1831,8 @@ export function createMall() {
     // shoppers
     for (const s of shoppers) {
       s.t = (s.t + s.speed * dt * 6) % 1;
-      const p = s.curve.getPointAt(s.t);
-      const tan = s.curve.getTangentAt(s.t);
+      const p = s.curve.getPointAt(s.t, mallPoint);
+      const tan = s.curve.getTangentAt(s.t, mallTangent);
       s.person.position.set(p.x, p.y, p.z);
       s.person.rotation.y = Math.atan2(tan.x, tan.z);
       animatePerson(s.person, time, 0.75);
@@ -1857,16 +1861,16 @@ export function createMall() {
     /* ---- interior life: promenade walkers, aisle walkers, escalator riders ---- */
     for (const s of bagShoppers) {
       s.t = (s.t + s.speed * dt) % 1;
-      const p = s.curve.getPointAt(s.t);
-      const tan = s.curve.getTangentAt(s.t);
+      const p = s.curve.getPointAt(s.t, mallPoint);
+      const tan = s.curve.getTangentAt(s.t, mallTangent);
       s.person.position.set(p.x, p.y, p.z);
       s.person.rotation.y = Math.atan2(tan.x, tan.z);
       animatePerson(s.person, time, 0.85);
     }
     for (const w of walkers) {
       w.t = (w.t + w.speed * dt) % 1;
-      const p = w.curve.getPointAt(w.t);
-      const tan = w.curve.getTangentAt(w.t);
+      const p = w.curve.getPointAt(w.t, mallPoint);
+      const tan = w.curve.getTangentAt(w.t, mallTangent);
       w.fig.position.set(p.x, p.y, p.z);
       w.fig.rotation.y = Math.atan2(tan.x, tan.z);
       const swing = Math.sin(time * 6.2 + w.fig.userData.phase);

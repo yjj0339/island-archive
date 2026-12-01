@@ -46,7 +46,8 @@ body {
 
 body.ui-hidden .hud {
   opacity: 0;
-  transform: translateY(6px);
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .brand {

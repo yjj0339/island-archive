@@ -3,6 +3,9 @@ import { animatePerson, idlePerson, randomPerson } from './person.js';
 import { WALK_LOOPS, bridgeHeightAt } from './environment.js';
 import { createRng } from './utils.js';
 
+const walkPoint = new THREE.Vector3();
+const walkTangent = new THREE.Vector3();
+
 export function createPeople() {
   const group = new THREE.Group();
   const rng = createRng(31415);
@@ -53,8 +56,8 @@ export function createPeople() {
   function update(time, dt) {
     for (const w of walkers) {
       w.t = (w.t + w.speed * dt) % 1;
-      const p = w.curve.getPointAt(w.t);
-      const tan = w.curve.getTangentAt(w.t);
+      const p = w.curve.getPointAt(w.t, walkPoint);
+      const tan = w.curve.getTangentAt(w.t, walkTangent);
       const sideX = -tan.z;
       const sideZ = tan.x;
       const len = Math.hypot(sideX, sideZ) || 1;
