@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#e9f2fb" />
+<title>VOXEL AURORA · 体素曙光</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231c2b3a'/%3E%3Crect x='12' y='28' width='18' height='18' fill='%235ec27a'/%3E%3Crect x='34' y='28' width='18' height='18' fill='%23c9a36a'/%3E%3Crect x='22' y='10' width='18' height='18' fill='%237fb4e0'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app">
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ===================== HUD ===================== -->
+  <div id="hud" class="hidden">
+    <div id="hud-stats" class="glass">
+      <div class="stat-line"><span class="stat-key">FPS</span><span id="stat-fps" class="stat-val">--</span></div>
+      <div class="stat-line"><span class="stat-key">坐标</span><span id="stat-pos" class="stat-val">0 / 0 / 0</span></div>
+      <div class="stat-line"><span class="stat-key">群系</span><span id="stat-biome" class="stat-val">--</span></div>
+      <div class="stat-line"><span class="stat-key">天气</span><span id="stat-weather" class="stat-val">晴朗</span></div>
+      <div class="stat-line"><span class="stat-key">时间</span><span id="stat-clock" class="stat-val">--</span></div>
+      <div class="stat-line"><span class="stat-key">区块</span><span id="stat-chunks" class="stat-val">0</span></div>
+      <div class="stat-line"><span class="stat-key">画质</span><span id="stat-quality" class="stat-val">极致</span></div>
+    </div>
+
+    <div id="hud-brand">
+      <div class="brand-mark">◆</div>
+      <div class="brand-text">VOXEL AURORA<small>VOLUMETRIC EDITION</small></div>
+    </div>
+
+    <div id="controls-tip" class="glass">
+      <div class="tip-title">操作</div>
+      <div class="tip-row"><kbd>W A S D</kbd><span>移动</span><kbd>空格</kbd><span>跳跃</span></div>
+      <div class="tip-row"><kbd>Shift</kbd><span>冲刺</span><kbd>F</kbd><span>飞行</span></div>
+      <div class="tip-row"><kbd>左键</kbd><span>挖掘 / 攻击</span><kbd>右键</kbd><span>放置 / 使用</span></div>
+      <div class="tip-row"><kbd>E</kbd><span>背包合成</span><kbd>中键</kbd><span>取方块</span></div>
+      <div class="tip-row"><kbd>1-9</kbd><span>快捷栏</span><kbd>[ ]</kbd><span>时间</span></div>
+      <div class="tip-row"><kbd>Esc</kbd><span>菜单</span><kbd>H</kbd><span>隐藏提示</span></div>
+    </div>
+
+    <div id="minimap" class="glass">
+      <canvas id="minimap-canvas" width="128" height="128"></canvas>
+      <span class="mm-n">N</span>
+      <div class="mm-label" id="mm-label">地形扫描中</div>
+    </div>
+
+    <div id="crosshair">
+      <i class="ch ch-t"></i><i class="ch ch-b"></i><i class="ch ch-l"></i><i class="ch ch-r"></i>
+      <div id="break-ring"></div>
+    </div>
+
+    <div id="selection-label" class="glass"></div>
+
+    <div id="status-bar" class="glass">
+      <span class="hp-heart"></span>
+      <div id="hearts"></div>
+      <span id="hp-text">20 / 20</span>
+      <div id="hunger-wrap">
+        <span class="hunger-icon"></span>
+        <div id="hunger"></div>
+        <span id="hunger-text">20 / 20</span>
+      </div>
+    </div>
+
+    <div id="hotbar-wrap">
+      <div id="block-name" class="glass">草方块</div>
+      <div id="hotbar" class="glass"></div>
+      <div id="hand-mode" class="glass">橡木镐</div>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+
+  <!-- ===================== LOADING ===================== -->
+  <div id="loading" class="overlay">
+    <div class="loading-inner">
+      <div class="loading-kicker">A PROCEDURAL VOXEL WORLD</div>
+      <h1 class="loading-title">VOXEL<br /><em>AURORA</em></h1>
+      <div class="loading-sub">体素曙光 · 极致光影版</div>
+      <div class="loading-bar"><div id="loading-fill"></div></div>
+      <div class="loading-status"><span id="loading-text">正在雕刻大地…</span><span id="loading-pct">0%</span></div>
+      <div class="loading-tips" id="loading-tip">提示：按 E 打开背包，木材可以合成木板与工具</div>
+    </div>
+    <div class="loading-vignette"></div>
+  </div>
+
+  <!-- ===================== START ===================== -->
+  <div id="start-screen" class="overlay hidden">
+    <div class="start-left glass">
+      <div class="start-kicker"><span class="dot"></span> PROCEDURAL VOXEL EXPERIENCE</div>
+      <h1 class="start-title">VOXEL<br /><em>AURORA</em></h1>
+      <p class="start-desc">一座由算法生长的世界。体积云、动态昼夜、软阴影与 PBR 材质，让每一个方块都有重量与光。采集、合成、建造，然后活过夜晚。</p>
+
+      <div class="feature-row">
+        <span class="feat">合成系统</span><span class="feat">钻石工具</span><span class="feat">樱花林</span><span class="feat">昼夜生物</span><span class="feat">配方手册</span><span class="feat">动态水面</span>
+      </div>
+
+      <div class="start-settings">
+        <div class="setting">
+          <div class="setting-head"><label>游戏模式</label><span id="val-mode">生存</span></div>
+          <div class="seg" id="seg-mode">
+            <button data-mode="survival" class="on">生存</button><button data-mode="creative">创造</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-head"><label for="set-distance">渲染距离</label><span id="val-distance">6 区块</span></div>
+          <input type="range" id="set-distance" min="3" max="8" step="1" value="6" />
+        </div>
+        <div class="setting">
+          <div class="setting-head"><label>画质预设</label><span id="val-quality">极致</span></div>
+          <div class="seg" id="seg-quality">
+            <button data-q="0">流畅</button><button data-q="1">均衡</button><button data-q="2">高</button><button data-q="3" class="on">极致</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-head"><label for="set-time">时刻</label><span id="val-time">黄昏 17:40</span></div>
+          <input type="range" id="set-time" min="0" max="1" step="0.002" value="0.62" />
+        </div>
+      </div>
+
+      <button id="btn-play" class="play-btn"><span>进入世界</span><small>ENTER THE WORLD</small></button>
+      <div class="start-foot">点击后将锁定鼠标 · 按 E 打开背包 · 按 Esc 打开菜单</div>
+    </div>
+
+    <div class="start-right">
+      <div class="version-tag">BUILD 1.2 · WEBGL2</div>
+    </div>
+  </div>
+
+  <!-- ===================== PAUSE ===================== -->
+  <div id="pause-screen" class="overlay hidden">
+    <div class="pause-panel glass">
+      <div class="pause-head">
+        <div>
+          <div class="pause-kicker">PAUSED</div>
+          <h2>世界已暂停</h2>
+        </div>
+        <div class="pause-time" id="pause-clock">17:40</div>
+      </div>
+
+      <div class="pause-grid">
+        <div class="setting" style="grid-column: 1 / -1">
+          <div class="setting-head"><label>游戏模式</label><span id="pval-mode">生存</span></div>
+          <div class="seg" id="seg-mode2">
+            <button data-mode="survival" class="on">生存</button><button data-mode="creative">创造</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-head"><label for="p-distance">渲染距离</label><span id="pval-distance">6 区块</span></div>
+          <input type="range" id="p-distance" min="3" max="8" step="1" value="6" />
+        </div>
+        <div class="setting">
+          <div class="setting-head"><label for="p-time">时刻</label><span id="pval-time">17:40</span></div>
+          <input type="range" id="p-time" min="0" max="1" step="0.002" value="0.62" />
+        </div>
+        <div class="setting">
+          <div class="setting-head"><label for="p-fov">视野</label><span id="pval-fov">75°</span></div>
+          <input type="range" id="p-fov" min="60" max="105" step="1" value="75" />
+        </div>
+        <div class="setting">
+          <div class="setting-head"><label for="p-sens">灵敏度</label><span id="pval-sens">1.00</span></div>
+          <input type="range" id="p-sens" min="0.3" max="2.2" step="0.05" value="1" />
+        </div>
+        <div class="setting" style="grid-column: 1 / -1">
+          <div class="setting-head"><label>画质预设</label><span id="pval-quality">极致</span></div>
+          <div class="seg" id="seg-quality2">
+            <button data-q="0">流畅</button><button data-q="1">均衡</button><button data-q="2">高</button><button data-q="3" class="on">极致</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pause-toggles">
+        <label class="switch-row"><span>昼夜流转</span><span class="switch"><input type="checkbox" id="p-cycle" checked /><i></i></span></label>
+        <label class="switch-row"><span>云层投影</span><span class="switch"><input type="checkbox" id="p-cloud" checked /><i></i></span></label>
+        <label class="switch-row"><span>动态天气</span><span class="switch"><input type="checkbox" id="p-weather" checked /><i></i></span></label>
+        <label class="switch-row"><span>动态水面</span><span class="switch"><input type="checkbox" id="p-water" checked /><i></i></span></label>
+        <label class="switch-row"><span>手持物品</span><span class="switch"><input type="checkbox" id="p-hand" checked /><i></i></span></label>
+        <label class="switch-row"><span>音效</span><span class="switch"><input type="checkbox" id="p-audio" checked /><i></i></span></label>
+        <label class="switch-row"><span>世界存档</span><span class="switch"><input type="checkbox" id="p-save" checked /><i></i></span></label>
+      </div>
+
+      <div class="pause-actions">
+        <button id="btn-resume" class="btn primary">返回世界</button>
+        <button id="btn-respawn" class="btn">回到出生点</button>
+        <button id="btn-renew" class="btn">新世界</button>
+        <button id="btn-title" class="btn ghost">返回标题</button>
+      </div>
+      <div class="pause-hint">设置与进度会自动保存在本机</div>
+    </div>
+  </div>
+
+  <!-- ===================== INVENTORY ===================== -->
+  <div id="inventory-screen" class="overlay hidden">
+    <div class="inv-panel glass">
+      <div class="inv-head">
+        <div>
+          <div class="inv-kicker">INVENTORY</div>
+          <h2>背包与合成</h2>
+        </div>
+        <button id="inv-close" class="icon-btn" title="关闭">×</button>
+      </div>
+
+      <div class="inv-body">
+        <div class="inv-creative glass-soft">
+          <div class="inv-label">创造物品 · 点击放入背包（放置不消耗）</div>
+          <div id="creative-grid" class="palette"></div>
+        </div>
+        <div class="inv-craft glass-soft">
+          <div class="inv-label">合成 · 3 × 3</div>
+          <div class="craft-row">
+            <div id="craft-grid" class="slot-grid grid-3"></div>
+            <div class="craft-arrow">›</div>
+            <div id="craft-result" class="slot result"></div>
+          </div>
+          <div class="recipe-hint" id="recipe-hint">把材料摆进左侧格子</div>
+        </div>
+
+        <div class="inv-recipes glass-soft">
+          <div class="inv-label">配方手册 · 点击自动摆放</div>
+          <div id="recipe-list" class="recipe-list"></div>
+        </div>
+
+        <div class="inv-main">
+          <div class="inv-label">物品栏</div>
+          <div id="inv-grid" class="slot-grid grid-9"></div>
+          <div class="inv-label">快捷栏</div>
+          <div id="inv-hotbar" class="slot-grid grid-9 hot"></div>
+        </div>
+      </div>
+
+      <div class="inv-foot">左键取放 · 右键取半 · Shift + 左键快速移动 · E 关闭</div>
+      <div id="cursor-item" class="cursor-item"></div>
+      <div id="item-tooltip" class="item-tooltip"></div>
+    </div>
+  </div>
+
+  <!-- ===================== DEATH ===================== -->
+  <div id="death-screen" class="overlay hidden">
+    <div class="death-card glass">
+      <div class="death-kicker">YOU DIED</div>
+      <h2>你倒下了</h2>
+      <p>世界会记住你留下的每一块方块。</p>
+      <button id="btn-revive" class="btn primary">在出生点重生</button>
+    </div>
+  </div>
+
+  <div id="hurt-flash"></div>
+  <div id="weather-flash"></div>
+  <div id="fade" class="fade-layer"></div>
+</div>
+
+<style>
+  #touch-note{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    z-index:9999;display:none;align-items:center;gap:14px;width:min(92vw,480px);
+    padding:12px 14px 12px 18px;border-radius:14px;border:1px solid rgba(232,176,106,.45);
+    background:rgba(12,18,21,.92);backdrop-filter:blur(12px);color:#f2efe6;
+    font:13px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    box-shadow:0 18px 40px rgba(0,0,0,.5)}
+  #touch-note b{color:#e8b06a;font-weight:600}
+  #touch-note button{flex:0 0 auto;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.22);
+    background:transparent;color:inherit;font:inherit;font-size:12px}
+  @media (pointer:coarse){#touch-note{display:flex}}
+</style>
+<div id="touch-note" role="status">
+  <span><b>提示</b>　本作使用键盘与鼠标操作，手机端可浏览场景，完整玩法建议在电脑上体验。</span>
+  <button type="button" onclick="document.getElementById('touch-note').remove()">知道了</button>
+</div>
+<script src="dist/bundle.js"></script>
+</body>
+</html>

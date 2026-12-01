@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#050a10" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050a10'/%3E%3Cpath d='M12 44V26l10 6V26l10 6V26l10 6v12z' fill='%2379e6ff'/%3E%3Crect x='12' y='46' width='40' height='4' rx='2' fill='%23ffb457'/%3E%3C/svg%3E" />
+  <title>山谷智造 · AURORA VALLEY</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="loading">
+    <div class="loader-inner">
+      <p class="eyebrow">AUTONOMOUS VALLEY · 2049</p>
+      <h1 class="loader-title">山谷智造</h1>
+      <p class="loader-sub">FACTORY · CABIN · MALL · RIVER</p>
+      <div class="loader-bar"><span></span></div>
+      <p class="loader-status">正在构建山谷场景 …</p>
+    </div>
+  </div>
+
+  <header class="hud brand">
+    <p class="eyebrow">AURORA VALLEY · 2049</p>
+    <h1>山谷智造</h1>
+    <p class="sub">智能工厂 / 林间小屋 / 山谷商场 / 溪流生态</p>
+  </header>
+
+  <div class="hud telemetry">
+    <span class="live"><i></i>LIVE</span>
+    <span>FPS <b id="fps">60</b></span>
+    <span>PHASE <b id="status-phase">白天</b></span>
+  </div>
+
+  <nav class="hud dock" aria-label="场景导航">
+    <button class="view-btn active" data-view="overview"><span class="key">1</span>全景</button>
+    <button class="view-btn" data-view="factory"><span class="key">2</span>智能工厂</button>
+    <button class="view-btn" data-view="cabin"><span class="key">3</span>林间小屋</button>
+    <button class="view-btn" data-view="mall"><span class="key">4</span>山谷商场</button>
+    <button class="view-btn" data-view="river"><span class="key">5</span>溪流木桥</button>
+  </nav>
+
+  <div class="hud actions">
+    <button id="phase-btn" class="action-btn" title="切换昼夜">
+      <span class="dot"></span>
+      <span class="action-text"><b id="phase-label">白天</b><small>昼夜循环</small></span>
+    </button>
+    <button id="tour-btn" class="action-btn" title="自动漫游">
+      <span class="tour-icon">▶</span>
+      <span class="action-text"><b>自动漫游</b><small>8s / 镜头</small></span>
+    </button>
+  </div>
+
+  <p class="hud hint">拖动旋转 · 滚轮缩放 · 右键平移 · 点击悬浮标签飞往区域 · H 隐藏界面</p>
+
+  <div class="vignette"></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

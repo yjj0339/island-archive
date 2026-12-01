@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#d8c3a8" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23f8ead7'/%3E%3Ccircle cx='16' cy='13' r='5' fill='none' stroke='%23c3613f' stroke-width='1.6'/%3E%3Cpath d='M5 24c2.4 0 2.4 2 4.8 2s2.4-2 4.8-2 2.4 2 4.8 2 2.4-2 4.8-2 2.4 2 4.8 2' fill='none' stroke='%2333665e' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <title>Pelican Ride · 海风慢骑</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="scene" role="img" aria-label="一只鹈鹕沿着海边小路慢慢骑行，海浪、草坡与野花在分层视差中缓缓移动。"></canvas>
+
+  <div class="ui">
+    <header class="topbar">
+      <section class="brand glass" aria-label="场景标题">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <circle cx="20" cy="17" r="7.2" stroke="currentColor" stroke-width="1.6" />
+            <path d="M20 4.5v4M20 25.5v4M7.5 17h4M28.5 17h4M11 8l2.8 2.8M26.2 23.2L29 26M29 8l-2.8 2.8M13.8 23.2L11 26" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            <path d="M7 32.2c2.6 0 2.6 2.2 5.2 2.2s2.6-2.2 5.2-2.2 2.6 2.2 5.2 2.2 2.6-2.2 5.2-2.2 2.6 2.2 5.2 2.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <p class="eyebrow">Coastal study · No. 02</p>
+          <h1 class="title">Pelican <em>Ride</em></h1>
+          <p class="subtitle">海风慢骑 · 手绘分层视差</p>
+        </div>
+      </section>
+
+      <div class="status glass" aria-label="场景状态">
+        <span class="status-sun" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none">
+            <circle cx="10" cy="10" r="4" fill="currentColor" opacity=".9" />
+            <g stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
+              <path d="M10 1.6v2M10 16.4v2M1.6 10h2M16.4 10h2M4.2 4.2l1.4 1.4M14.4 14.4l1.4 1.4M15.8 4.2l-1.4 1.4M5.6 14.4l-1.4 1.4" />
+            </g>
+          </svg>
+        </span>
+        <span class="status-main" id="moodLabel">暮色</span>
+        <span class="status-sub" id="clockLabel">18:42</span>
+        <span class="status-divider" aria-hidden="true"></span>
+        <span class="status-mileage"><span id="mileage">0.00</span><span class="unit">km</span></span>
+      </div>
+    </header>
+
+    <div class="hint glass" id="hint">
+      <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <rect x="5" y="2" width="8" height="13" rx="4" stroke="currentColor" stroke-width="1.2" />
+        <path d="M9 5v2.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+      </svg>
+      <span id="hintText">移动鼠标 · 感受分层视差</span>
+    </div>
+
+    <footer class="dock-wrap">
+      <div class="dock glass" role="group" aria-label="场景控制">
+        <button class="play-btn" id="playBtn" type="button" aria-label="暂停骑行" aria-pressed="true">
+          <svg class="icon-pause" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="6" y="4.5" width="2.6" height="11" rx="1.2" fill="currentColor" />
+            <rect x="11.4" y="4.5" width="2.6" height="11" rx="1.2" fill="currentColor" />
+          </svg>
+          <svg class="icon-play" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M7.4 5.1c0-.9 1-1.5 1.8-1l7 4.9c.7.5.7 1.5 0 2l-7 4.9c-.8.5-1.8-.1-1.8-1V5.1Z" fill="currentColor" />
+          </svg>
+        </button>
+
+        <span class="dock-divider" aria-hidden="true"></span>
+
+        <div class="tempo">
+          <div class="tempo-head">
+            <span>节奏</span>
+            <span id="speedVal">1.0×</span>
+          </div>
+          <input id="speed" class="range" type="range" min="0" max="2" step="0.05" value="1" aria-label="骑行节奏" />
+        </div>
+
+        <span class="dock-divider" aria-hidden="true"></span>
+
+        <div class="moods" role="group" aria-label="光线氛围">
+          <button class="mood" type="button" data-mood="0" aria-label="切换到晨光" aria-pressed="false">
+            <span class="swatch swatch-dawn" aria-hidden="true"></span>
+            <span class="mood-name">晨光</span>
+          </button>
+          <button class="mood" type="button" data-mood="1" aria-label="切换到午后" aria-pressed="false">
+            <span class="swatch swatch-noon" aria-hidden="true"></span>
+            <span class="mood-name">午后</span>
+          </button>
+          <button class="mood is-active" type="button" data-mood="2" aria-label="切换到暮色" aria-pressed="true">
+            <span class="swatch swatch-dusk" aria-hidden="true"></span>
+            <span class="mood-name">暮色</span>
+          </button>
+        </div>
+
+        <span class="dock-divider" aria-hidden="true"></span>
+
+        <button class="icon-btn" id="fsBtn" type="button" aria-label="进入全屏">
+          <svg class="icon-expand" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M7.2 3.6H3.6v3.6M12.8 3.6h3.6v3.6M16.4 12.8v3.6h-3.6M3.6 12.8v3.6h3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <svg class="icon-compress" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3.6 7.2h3.6V3.6M16.4 7.2h-3.6V3.6M12.8 16.4v-3.6h3.6M3.6 12.8h3.6v3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="rider.js"></script>
+  <script src="scene.js"></script>
+</body>
+</html>

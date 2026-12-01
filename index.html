@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1114" />
+<meta name="description" content="浮光群岛 · ISLAND ARCHIVE —— 九件在浏览器里生长出来的交互世界，七个可玩项目与两份影像档案。" />
+<title>浮光群岛 · ISLAND ARCHIVE</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1114'/%3E%3Ccircle cx='32' cy='30' r='12' fill='none' stroke='%23e8b06a' stroke-width='2'/%3E%3Cpath d='M10 46c6 0 6 4 12 4s6-4 12-4 6 4 12 4' fill='none' stroke='%237fd4c1' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
+<link rel="preload" as="image" href="assets/img/thumbs/cloudisle.webp" />
+<link rel="stylesheet" href="assets/css/site.css" />
+</head>
+<body>
+<a class="skip" href="#works">跳到作品</a>
+
+<header class="site-head" data-head>
+  <div class="head-inner">
+    <a class="brand" href="index.html" aria-label="浮光群岛首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none">
+          <circle cx="20" cy="17" r="8" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M6 31c3.5 0 3.5 2.6 7 2.6s3.5-2.6 7-2.6 3.5 2.6 7 2.6 3.5-2.6 7-2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-text"><b>浮光群岛</b><small>ISLAND ARCHIVE</small></span>
+    </a>
+    <nav class="head-nav" aria-label="主导航">
+      <a href="#works">作品</a>
+      <a href="#about">关于</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span>INTERACTIVE WORLDS · 2026</p>
+        <h1>浮光<em>群岛</em></h1>
+        <p class="lede">九个世界，一个入口。从体素山谷到树脂海岛，全部在浏览器里实时运行。</p>
+        <div class="hero-actions">
+          <a class="btn btn-solid" href="#works">浏览作品<span aria-hidden="true">↓</span></a>
+          <a class="btn btn-ghost" href="#about">关于本站</a>
+        </div>
+        <dl class="hero-stats">
+          <div><dt>作品</dt><dd>09</dd></div>
+          <div><dt>可玩</dt><dd>07</dd></div>
+          <div><dt>影像</dt><dd>02</dd></div>
+        </dl>
+      </div>
+
+      <div class="hero-art" aria-hidden="true">
+        <span class="art-glow"></span>
+        <figure class="art-main"><img src="assets/img/thumbs/cloudisle.webp" alt="" width="1000" height="563" /></figure>
+        <figure class="art-a"><img src="assets/img/thumbs/valley.webp" alt="" width="1000" height="563" /></figure>
+        <figure class="art-b"><img src="assets/img/thumbs/atoll.webp" alt="" width="1000" height="563" /></figure>
+      </div>
+    </div>
+    <div class="scroll-cue" aria-hidden="true"><span></span>SCROLL</div>
+  </section>
+
+  <section class="works" id="works" data-works data-filter="all">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">INDEX · 作品索引</p>
+        <h2>九个可进入的世界</h2>
+      </div>
+      <div class="filters" role="group" aria-label="作品筛选">
+        <button class="filter is-active" type="button" data-filter-btn="all" aria-pressed="true">全部 <span>9</span></button>
+        <button class="filter" type="button" data-filter-btn="play" aria-pressed="false">可玩 <span>7</span></button>
+        <button class="filter" type="button" data-filter-btn="showcase" aria-pressed="false">影像 <span>2</span></button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <article class="card wide" data-kind="play">
+        <a class="card-link" href="play/minecraft/index.html" target="_blank" rel="noopener">
+          <figure class="card-media">
+            <img src="assets/img/thumbs/minecraft.webp" alt="VOXEL AURORA 体素曙光实机画面" width="1000" height="563" />
+            <span class="badge">可玩</span>
+            <span class="idx">01</span>
+          </figure>
+          <div class="card-body">
+            <div class="card-top"><h3>VOXEL AURORA</h3><span class="arrow" aria-hidden="true">↗</span></div>
+            <p class="card-sub">体素曙光</p>
+            <p class="card-desc">算法生长的方块世界：体积云、动态昼夜、软阴影与 PBR 材质。采集、合成、建造，然后活过夜晚。</p>
+            <ul class="tags"><li>Three.js</li><li>沙盒生存</li><li>桌面键鼠</li></ul>
+          </div>
+        </a>
+      </article>
+
+      <article class="card wide" data-kind="play">
+        <a class="card-link" href="play/valley/index.html" target="_blank" rel="noopener">
+          <figure class="card-media">
+            <img src="assets/img/thumbs/valley.webp" alt="山谷智造场景全景" width="1000" height="563" />
+            <span class="badge">可玩</span>
+            <span class="idx">02</span>
+          </figure>
+          <div class="card-body">
+            <div class="card-top"><h3>山谷智造</h3><span class="arrow" aria-hidden="true">↗</span></div>
+            <p class="card-sub">AURORA VALLEY</p>
+            <p class="card-desc">智能工厂、林间小屋、山谷商场与溪流生态。五个区域自由漫游，昼夜循环与自动巡游镜头。</p>
+            <ul class="tags"><li>Three.js</li><li>3D 场景</li><li>触控</li></ul>
+          </div>
+        </a>
+      </article>
+
+      <article class="card" data-kind="play">
+        <a class="card-link" href="play/atoll/index.html" target="_blank" rel="noopener">
+          <figure class="card-media">
+            <img src="assets/img/thumbs/atoll.webp" alt="环礁果冻场景" width="1000" height="563" />
+            <span class="badge">可玩</span>
+            <span class="idx">03</span>
+          </figure>
+          <div class="card-body">
+            <div class="card-top"><h3>环礁果冻</h3><span class="arrow" aria-hidden="true">↗</span></div>
+            <p class="card-sub">ATOLL JELLY</p>
+            <p class="card-desc">一场关于透明与折射的材质研究：果冻质感的环礁、水上飞机与潮汐光影。</p>
+            <ul class="tags"><li>WebGPU</li><li>材质实验</li></ul>
+          </div>
+        </a>
+      </article>
+
+      <article class="card" data-kind="play">
+        <a class="card-link" href="play/poolpals/index.html" target="_blank" rel="noopener">
+          <figure class="card-media">
+            <img src="assets/img/thumbs/poolpals.webp" alt="Pool Pals 泳池场景" width="1000" height="563" />
+            <span class="badge">可玩</span>
+            <span class="idx">04</span>
+          </figure>
+          <div class="card-body">
+            <div class="card-top"><h3>POOL PALS</h3><span class="arrow" aria-hidden="true">↗</span></div>
+            <p class="card-sub">GOOD DOGS, WET TOYS</p>
+            <p class="card-desc">给“以为自己是鱼的狗”做的玩具店：可拖拽的 3D 泳池、漂浮玩具与完整购物袋流程。</p>
+            <ul class="tags"><li>Three.js</li><li>交互电商</li></ul>
+          </div>
+        </a>
+      </article>
+
+      <article class="card" data-kind="play">
+        <a class="card-link" href="play/pelican-ride/index.html" target="_blank" rel="noopener">
+          <figure class="card-media">
+            <img src="assets/img/thumbs/pelican-ride.webp" alt="海风慢骑暮色画面" width="1000" height="563" />
+            <span class="badge">可玩</span>
+            <span class="idx">05</span>
+          </figure>
+          <div class="card-body">
+            <div class="card-top"><h3>PELICAN RIDE</h3><span class="arrow" aria-hidden="true">↗</span></div>
+            <p class="card-sub">海风慢骑</p>
+            <p class="card-desc">一只鹈鹕沿海岸小路慢慢骑行。晨光、午后、暮色三种氛围，手绘分层视差。</p>
+            <ul class="tags"><li>Canvas</li><li>视差动画</li></ul>
+          </div>
+        </a>
+      </article>
+
+      <article class="card" data-kind="play">
+        <a class="card-link" href="play/pelican-bike/index.html" target="_blank" rel="noopener">
+          <figure class="card-media">
+            <img src="assets/img/thumbs/pelican-bike.webp" alt="鹈鹕骑自行车 3D 模型" width="1000" height="563" />
+            <span class="badge">可玩</span>
+            <span class="idx">06</span>
+          </figure>
+          <div class="card-body">
+            <div class="card-top"><h3>PELICAN ON A BICYCLE</h3><span class="arrow" aria-hidden="true">↗</span></div>
+            <p class="card-sub">鹈鹕骑行循环</p>
+            <p class="card-desc">低多边形鹈鹕与自行车的骑行循环，拖动旋转、双指缩放，从任意角度观察。</p>
+            <ul class="tags"><li>Three.js</li><li>角色循环</li></ul>
+          </div>
+        </a>
+      </article>
+
+      <article class="card" data-kind="play">
+        <a class="card-link" href="play/resin/index.html" target="_blank" rel="noopener">
+          <figure class="card-media">
+            <img src="assets/img/thumbs/resin.webp" alt="树脂块微缩岛屿" width="1000" height="563" />
+            <span class="badge">可玩</span>
+            <span class="idx">07</span>
+          </figure>
+          <div class="card-body">
+            <div class="card-top"><h3>RESIN ISLAND</h3><span class="arrow" aria-hidden="true">↗</span></div>
+            <p class="card-sub">树脂块微缩岛屿</p>
+            <p class="card-desc">封存在树脂里的海岛。一颗可以拿在手里转动、放大观察的微缩世界。</p>
+            <ul class="tags"><li>React</li><li>Three.js</li><li>微缩景观</li></ul>
+          </div>
+        </a>
+      </article>
+
+      <article class="card wide" data-kind="showcase">
+        <a class="card-link" href="showcase/cloudisle.html">
+          <figure class="card-media">
+            <img src="assets/img/thumbs/cloudisle.webp" alt="云屿拾光实机游戏画面" width="1000" height="563" />
+            <span class="badge badge-alt">影像</span>
+            <span class="idx">08</span>
+          </figure>
+          <div class="card-body">
+            <div class="card-top"><h3>云屿拾光</h3><span class="arrow" aria-hidden="true">→</span></div>
+            <p class="card-sub">GATHER THE LIGHT</p>
+            <p class="card-desc">Godot 打造的海岛叙事游戏：五座岛屿、对话与手账。原生 exe 交付，网页端收录实机截图与短片。</p>
+            <ul class="tags"><li>Godot</li><li>叙事游戏</li><li>影像档案</li></ul>
+          </div>
+        </a>
+      </article>
+
+      <article class="card wide" data-kind="showcase">
+        <a class="card-link" href="showcase/seacloud.html">
+          <figure class="card-media">
+            <img src="assets/img/thumbs/seacloud.webp" alt="云海浮空圣岛渲染图" width="1000" height="563" />
+            <span class="badge badge-alt">影像</span>
+            <span class="idx">09</span>
+          </figure>
+          <div class="card-body">
+            <div class="card-top"><h3>云海浮空圣岛</h3><span class="arrow" aria-hidden="true">→</span></div>
+            <p class="card-sub">SEA OF CLOUDS</p>
+            <p class="card-desc">Blender 程序化生成的浮空圣岛与中式城郭。Cycles 渲染，含四组相机视图与量测报告。</p>
+            <ul class="tags"><li>Blender</li><li>Cycles</li><li>程序化资产</li></ul>
+          </div>
+        </a>
+      </article>
+    </div>
+  </section>
+
+  <section class="about" id="about">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">ABOUT · 关于</p>
+        <h2>一个持续生长的作品档案</h2>
+      </div>
+    </div>
+    <div class="about-grid">
+      <div class="about-copy">
+        <p>这里集合了九件独立完成的交互作品：七个可以直接在浏览器里游玩的实时场景，以及两份来自原生游戏与三维渲染的影像档案。</p>
+        <p>所有可玩项目均为纯前端实现，不依赖后端服务；页面针对手机、平板与桌面分别做了布局适配，触屏项目可直接用手指操作。</p>
+        <p>《云屿拾光》以 Windows 原生可执行文件交付，网页端提供实机截图与 16 秒短片；《云海浮空圣岛》为 Blender 程序化建模与 Cycles 渲染的静帧档案。</p>
+      </div>
+      <dl class="about-specs">
+        <div><dt>作品数量</dt><dd>09 件</dd></div>
+        <div><dt>可玩项目</dt><dd>07 件</dd></div>
+        <div><dt>影像档案</dt><dd>02 件</dd></div>
+        <div><dt>技术栈</dt><dd>Three.js / WebGL / Canvas / Godot / Blender</dd></div>
+        <div><dt>适配</dt><dd>手机 · 平板 · 桌面</dd></div>
+        <div><dt>部署</dt><dd>静态站点</dd></div>
+      </dl>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="foot-inner">
+    <div class="foot-brand">
+      <b>浮光群岛</b>
+      <span>ISLAND ARCHIVE · 2026</span>
+    </div>
+    <p class="foot-note">所有画面均为项目实机截取。可玩项目直接在浏览器中实时渲染。</p>
+    <nav class="foot-nav" aria-label="页脚导航">
+      <a href="#works">作品</a>
+      <a href="#about">关于</a>
+      <a href="index.html">回到顶部</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

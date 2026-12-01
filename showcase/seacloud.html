@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1114" />
+<meta name="description" content="云海浮空圣岛 —— Blender 程序化生成的浮空岛与中式城郭，Cycles 渲染档案，含四组相机视图与场景量测。" />
+<title>云海浮空圣岛 · 渲染档案 — 浮光群岛</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1114'/%3E%3Ccircle cx='32' cy='30' r='12' fill='none' stroke='%23e8b06a' stroke-width='2'/%3E%3Cpath d='M10 46c6 0 6 4 12 4s6-4 12-4 6 4 12 4' fill='none' stroke='%237fd4c1' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../assets/css/site.css" />
+</head>
+<body class="subpage">
+<header class="site-head subpage" data-head>
+  <div class="head-inner">
+    <a class="brand" href="../index.html" aria-label="浮光群岛首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none">
+          <circle cx="20" cy="17" r="8" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M6 31c3.5 0 3.5 2.6 7 2.6s3.5-2.6 7-2.6 3.5 2.6 7 2.6 3.5-2.6 7-2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-text"><b>浮光群岛</b><small>ISLAND ARCHIVE</small></span>
+    </a>
+    <nav class="head-nav" aria-label="返回导航">
+      <a class="back-link" href="../index.html#works"><span aria-hidden="true">←</span>返回作品索引</a>
+    </nav>
+  </div>
+</header>
+
+<main class="showcase">
+  <header class="showcase-head">
+    <p class="eyebrow"><span class="dot"></span>SHOWCASE · 09 / 渲染档案</p>
+    <h1>云海浮空圣岛<small>SEA OF CLOUDS · PROCEDURAL ASSET</small></h1>
+    <p class="showcase-lede">一座由脚本生长出来的浮空圣岛：闭合城墙、十六组院落、楼阁与高台雕像，沉在分层体积云之上。所有几何、材质与云层均由 Blender Python 程序化生成，无外部贴图。</p>
+    <dl class="showcase-meta">
+      <div><dt>工具</dt><dd>Blender 5.2 LTS</dd></div>
+      <div><dt>渲染</dt><dd>Cycles · 128 samples</dd></div>
+      <div><dt>分辨率</dt><dd>3840 × 2160</dd></div>
+      <div><dt>资产</dt><dd>程序化生成</dd></div>
+    </dl>
+    <div class="note">
+      <span class="note-mark" aria-hidden="true">i</span>
+      <p><b>关于这份档案。</b>场景由单一构建脚本生成，固定随机种子可完整复现；网页展示为最终渲染成片与四组相机视图，非实时三维场景。</p>
+    </div>
+  </header>
+
+  <section class="block">
+    <div class="block-head">
+      <h2>渲染视图</h2>
+      <span>RENDERS · 05 IMAGES</span>
+    </div>
+    <div class="gallery">
+      <figure class="shot full">
+        <button type="button" data-lightbox="../assets/img/seacloud/g01.webp" data-caption="主视图 · 1920 × 1080 · Cycles 128 samples" aria-label="放大查看主视图"><img src="../assets/img/seacloud/g01.webp" alt="云海浮空圣岛主视图" width="1400" height="788" /></button>
+        <figcaption><b>主视图</b><span>85 mm · 距离 1048 m</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <button type="button" data-lightbox="../assets/img/seacloud/g02.webp" data-caption="建筑近景 · 院落、楼阁与斗拱" aria-label="放大查看建筑近景"><img src="../assets/img/seacloud/g02.webp" alt="建筑近景" width="1400" height="788" /></button>
+        <figcaption><b>建筑近景</b><span>院落与楼阁</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <button type="button" data-lightbox="../assets/img/seacloud/g03.webp" data-caption="雕像视图 · 高台与城郭尺度" aria-label="放大查看雕像视图"><img src="../assets/img/seacloud/g03.webp" alt="雕像视图" width="1400" height="788" /></button>
+        <figcaption><b>雕像视图</b><span>尺度关系</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <button type="button" data-lightbox="../assets/img/seacloud/g04.webp" data-caption="顶部检查视图 · 城墙闭合与院落分布" aria-label="放大查看顶部检查视图"><img src="../assets/img/seacloud/g04.webp" alt="顶部检查视图" width="1400" height="788" /></button>
+        <figcaption><b>顶部检查</b><span>城墙与院落</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <button type="button" data-lightbox="../assets/img/seacloud/g05.webp" data-caption="联系表 · 全部视图缩略" aria-label="放大查看联系表"><img src="../assets/img/seacloud/g05.webp" alt="全部视图联系表" width="1400" height="788" /></button>
+        <figcaption><b>联系表</b><span>Contact sheet</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head">
+      <h2>场景读解</h2>
+      <span>SCENE NOTES</span>
+    </div>
+    <dl class="about-specs">
+      <div><dt>院落</dt><dd>16 组中环院落 + 58 处补隙小宅</dd></div>
+      <div><dt>城墙</dt><dd>144 段闭合分段网格，3 座门楼</dd></div>
+      <div><dt>地标</dt><dd>3 座楼阁 · 3 座殿 · 2 座亭 · 1 座核心高台</dd></div>
+      <div><dt>体积云</dt><dd>1600 × 1400 × 260 m 单一云域</dd></div>
+      <div><dt>主相机</dt><dd>85 mm · 俯角 62° · 距离 1048 m</dd></div>
+      <div><dt>可复现</dt><dd>固定种子 20261130 · 场景签名一致</dd></div>
+    </dl>
+  </section>
+
+  <a class="next" href="cloudisle.html">
+    <div>
+      <p class="next-label">NEXT · 08 / 影像档案</p>
+      <p class="next-title">云屿拾光</p>
+    </div>
+    <span class="next-arrow" aria-hidden="true">→</span>
+  </a>
+</main>
+
+<footer class="site-foot">
+  <div class="foot-inner">
+    <div class="foot-brand">
+      <b>浮光群岛</b>
+      <span>ISLAND ARCHIVE · 2026</span>
+    </div>
+    <p class="foot-note">本页图像为 Blender Cycles 最终渲染与相机检查视图。</p>
+    <nav class="foot-nav" aria-label="页脚导航">
+      <a href="../index.html#works">作品</a>
+      <a href="../index.html#about">关于</a>
+      <a href="../index.html">回到首页</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="../assets/js/site.js" defer></script>
+</body>
+</html>
