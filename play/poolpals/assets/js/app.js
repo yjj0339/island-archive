@@ -141,7 +141,7 @@
   var loading = $('#pool-loading');
   var hint = $('#pool-hint');
   var coarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  if (hint && coarsePointer) hint.textContent = 'SWIPE TO SPIN · TAP A TOY';
+  if (hint && coarsePointer) hint.textContent = 'SWIPE TO SPIN · TAP WATER TO TOSS';
 
   function initPool() {
     if (!window.PoolScene) return;
@@ -625,6 +625,22 @@
       ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
     }
 
+    // anamorphic streak — a slow lens flare that gives the shot depth
+    var flareX = filmW * 0.62 + Math.sin(t * 0.07) * filmW * 0.05;
+    var flareY = filmH * 0.2 + Math.cos(t * 0.09) * filmH * 0.02;
+    ctx.save();
+    ctx.translate(flareX, flareY);
+    ctx.scale(1, 0.075);
+    var flare = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(filmW, filmH) * 0.34);
+    flare.addColorStop(0, 'rgba(220, 255, 252, 0.22)');
+    flare.addColorStop(0.4, 'rgba(170, 246, 245, 0.075)');
+    flare.addColorStop(1, 'rgba(170, 246, 245, 0)');
+    ctx.fillStyle = flare;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(filmW, filmH) * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     ctx.lineWidth = 1.4;
     for (var j = 0; j < 4; j += 1) {
       ctx.beginPath();
@@ -673,7 +689,9 @@
   function updateTimecode(dt) {
     if (!timecodeEl) return;
     var total = 12 * 24;
+    var previousFrame = filmFrame;
     filmFrame = (filmFrame + Math.max(0, dt) * 24) % total;
+    if (film && filmFrame < previousFrame) film.classList.add('is-finished');
     var frameIndex = Math.floor(filmFrame);
     var frames = frameIndex % 24;
     var seconds = Math.floor(frameIndex / 24);
@@ -727,6 +745,48 @@
       window.addEventListener('resize', resizeFilm);
     }
   }
+
+  /* ---------- film → pool entrance ---------- */
+  var diveLink = $('.film-scroll');
+  var poolSection = $('#pool');
+  var diveLock = false;
+
+  function diveIntoPool(event) {
+    if (event) event.preventDefault();
+    if (diveLock) return;
+    diveLock = true;
+
+    filmPaused = true;
+    syncFilmUI();
+
+    if (prefersReduced) {
+      if (poolSection) poolSection.scrollIntoView({ block: 'start' });
+      toast('CANONBALL · THE POOL IS OPEN');
+      window.setTimeout(function () { diveLock = false; }, 700);
+      return;
+    }
+
+    document.body.classList.add('is-diving');
+    window.setTimeout(function () {
+      if (poolSection) {
+        var top = poolSection.getBoundingClientRect().top + window.scrollY - 8;
+        window.scrollTo({ top: top, behavior: 'smooth' });
+      }
+      if (scene && scene.diveIn) scene.diveIn();
+    }, 260);
+
+    window.setTimeout(function () {
+      document.body.classList.remove('is-diving');
+      toast('CANONBALL · THE POOL IS OPEN');
+      if (poolSection) {
+        poolSection.setAttribute('tabindex', '-1');
+        poolSection.focus({ preventScroll: true });
+      }
+      diveLock = false;
+    }, 1500);
+  }
+
+  if (diveLink) diveLink.addEventListener('click', diveIntoPool);
 
   /* ---------- observers: nav + reveals ---------- */
   if (film) {
@@ -837,6 +897,16 @@
     poolReset.addEventListener('click', function () {
       if (scene && scene.reset) scene.reset();
       toast('Back to the shallow end.');
+    });
+  }
+
+  var throwBall = $('#throw-ball');
+  if (throwBall) {
+    throwBall.addEventListener('click', function () {
+      if (scene && scene.throwBall) {
+        scene.throwBall();
+        toast('BALL INCOMING · SPLASH');
+      }
     });
   }
 

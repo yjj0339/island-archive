@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -61,6 +61,11 @@
         <div id="hunger"></div>
         <span id="hunger-text">20 / 20</span>
       </div>
+      <div id="air-wrap">
+        <span class="air-icon"></span>
+        <div id="air"></div>
+        <span id="air-text">15s</span>
+      </div>
     </div>
 
     <div id="hotbar-wrap">
@@ -70,6 +75,15 @@
     </div>
 
     <div id="toast"></div>
+
+    <div id="raid-banner" class="hidden">
+      <div class="raid-kicker">VILLAGE RAID</div>
+      <div class="raid-title">村庄袭击</div>
+      <div class="raid-meta">
+        <span id="raid-wave">第 1 / 3 波</span>
+        <span id="raid-count">剩余 0</span>
+      </div>
+    </div>
   </div>
 
   <!-- ===================== LOADING ===================== -->
@@ -235,6 +249,22 @@
     </div>
   </div>
 
+  <!-- ===================== VILLAGE / TRADE ===================== -->
+  <div id="village-screen" class="overlay hidden">
+    <div class="village-panel glass">
+      <div class="inv-head">
+        <div>
+          <div class="inv-kicker" id="village-kicker">VILLAGE</div>
+          <h2 id="village-title">村庄宝箱</h2>
+        </div>
+        <button id="village-close" class="icon-btn" title="关闭">×</button>
+      </div>
+      <p class="village-sub" id="village-sub"></p>
+      <div id="village-body" class="village-body"></div>
+      <div class="inv-foot" id="village-foot">ESC 关闭</div>
+    </div>
+  </div>
+
   <!-- ===================== DEATH ===================== -->
   <div id="death-screen" class="overlay hidden">
     <div class="death-card glass">
@@ -265,7 +295,7 @@
 <div id="touch-note" role="status">
   <span><b>提示</b>　本作使用键盘与鼠标操作，手机端可浏览场景，完整玩法建议在电脑上体验。</span>
   <button type="button" onclick="document.getElementById('touch-note').remove()">知道了</button>
-</div>
-<script src="dist/bundle.js"></script>
+</div><script src="dist/bundle.js"></script>
 </body>
 </html>
+

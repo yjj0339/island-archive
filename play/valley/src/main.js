@@ -2,12 +2,17 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createEnvironment } from './environment.js';
 import { createFactory } from './factory.js';
 import { createCabin } from './cabin.js';
 import { createMall } from './mall.js';
 import { createRiver } from './river.js';
 import { createPeople } from './people.js';
+import { createMineLandmark } from './landmark.js';
 import { glowTexture } from './textures.js';
 import { clamp, damp, easeInOutCubic, lerp, smoothstep } from './utils.js';
 
@@ -44,6 +49,28 @@ controls.minPolarAngle = 0.12;
 controls.enablePan = true;
 controls.screenSpacePanning = false;
 controls.update();
+
+/* ------------------------------------------------------------------ */
+/* Post-processing: subtle HDR bloom for sunsets, lamps and neon        */
+/* ------------------------------------------------------------------ */
+const urlParams = new URLSearchParams(window.location.search);
+const bloomEnabled = urlParams.get('bloom') !== '0';
+let composer = null;
+let bloomPass = null;
+if (bloomEnabled) {
+  composer = new EffectComposer(renderer);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(window.innerWidth, window.innerHeight);
+  composer.addPass(new RenderPass(scene, camera));
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    0.28,
+    0.55,
+    0.86,
+  );
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+}
 
 /* ------------------------------------------------------------------ */
 /* Sky, stars, lights, environment                                     */
@@ -103,6 +130,107 @@ moonGlow.scale.set(150, 150, 1);
 moonGlow.position.copy(moon.position);
 scene.add(moonGlow);
 
+const sunGlowMat = new THREE.SpriteMaterial({
+  map: glowTexture(),
+  color: 0xffd9a8,
+  transparent: true,
+  opacity: 0.55,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  fog: false,
+});
+const sunGlow = new THREE.Sprite(sunGlowMat);
+sunGlow.scale.set(320, 320, 1);
+scene.add(sunGlow);
+
+/* Night sky layers: festival lanterns drifting over the valley + shooting stars. */
+const lanternMap = glowTexture();
+const skyLanterns = [];
+for (let i = 0; i < 6; i++) {
+  const mat = new THREE.SpriteMaterial({
+    map: lanternMap,
+    color: 0xffc478,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  const scale = 1.9 + Math.random() * 1.1;
+  sprite.scale.set(scale, scale, 1);
+  sprite.position.set(
+    18 + Math.random() * 110,
+    22 + Math.random() * 14,
+    55 + Math.random() * 85
+  );
+  sprite.userData = { baseY: sprite.position.y, phase: Math.random() * 10 };
+  scene.add(sprite);
+  skyLanterns.push(sprite);
+}
+
+const meteorGeo = new THREE.BufferGeometry();
+meteorGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+const meteorMat = new THREE.LineBasicMaterial({
+  color: new THREE.Color(2.4, 2.7, 3.6),
+  transparent: true,
+  opacity: 0,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  fog: false,
+});
+const meteor = new THREE.Line(meteorGeo, meteorMat);
+meteor.frustumCulled = false;
+meteor.visible = false;
+scene.add(meteor);
+let meteorTimer = 5 + Math.random() * 8;
+let meteorState = null;
+
+function updateNightSky(time, dt, night) {
+  for (let i = 0; i < skyLanterns.length; i++) {
+    const lantern = skyLanterns[i];
+    const d = lantern.userData;
+    lantern.position.y += dt * (0.22 + i * 0.012);
+    lantern.position.x += Math.sin(time * 0.35 + d.phase) * dt * 0.35;
+    lantern.position.z += Math.cos(time * 0.28 + d.phase * 1.3) * dt * 0.22;
+    if (lantern.position.y > d.baseY + 26) lantern.position.y = d.baseY - 4;
+    lantern.material.opacity = night * (0.44 + Math.sin(time * 2.2 + d.phase) * 0.06);
+  }
+
+  meteorTimer -= dt;
+  if (!meteorState && meteorTimer <= 0 && night > 0.52) {
+    const angle = Math.random() * Math.PI * 2;
+    const start = new THREE.Vector3(
+      camera.position.x + Math.cos(angle) * 520,
+      520 + Math.random() * 240,
+      camera.position.z + Math.sin(angle) * 520
+    );
+    const dir = new THREE.Vector3(
+      -Math.cos(angle) * 0.55 + (Math.random() - 0.5) * 0.3,
+      -0.65,
+      -Math.sin(angle) * 0.55 + (Math.random() - 0.5) * 0.3
+    ).normalize();
+    meteorState = { start, dir, t: 0, dur: 0.9 + Math.random() * 0.5, speed: 620 + Math.random() * 260 };
+    meteor.visible = true;
+  }
+  if (meteorState) {
+    meteorState.t += dt;
+    const k = meteorState.t / meteorState.dur;
+    const head = meteorState.start.clone().addScaledVector(meteorState.dir, meteorState.speed * meteorState.t);
+    const tail = head.clone().addScaledVector(meteorState.dir, -30);
+    const pos = meteor.geometry.attributes.position;
+    pos.setXYZ(0, head.x, head.y, head.z);
+    pos.setXYZ(1, tail.x, tail.y, tail.z);
+    pos.needsUpdate = true;
+    meteorMat.opacity = Math.sin(Math.min(1, k) * Math.PI) * 1.6;
+    if (k >= 1) {
+      meteorState = null;
+      meteor.visible = false;
+      meteorTimer = 9 + Math.random() * 14;
+    }
+  }
+}
+
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.48;
@@ -137,7 +265,9 @@ const cabin = createCabin();
 const mall = createMall();
 const river = createRiver();
 const people = createPeople();
-scene.add(environment.group, factory.group, cabin.group, mall.group, river.group, people.group);
+const mine = createMineLandmark();
+scene.add(environment.group, factory.group, cabin.group, mall.group, river.group, people.group, mine.group, mine.label);
+environment.labelSprites.push(mine.label);
 
 /* ------------------------------------------------------------------ */
 /* Camera presets & transitions                                        */
@@ -148,12 +278,13 @@ const VIEWS = {
   cabin: { pos: new THREE.Vector3(32, 13, -6), target: new THREE.Vector3(62, 4, -52), name: '林间小屋' },
   mall: { pos: new THREE.Vector3(76, 11.5, 42), target: new THREE.Vector3(60, 5, 86), name: '山谷商场' },
   river: { pos: new THREE.Vector3(30, 11, 57), target: new THREE.Vector3(0, 2, 32), name: '溪流木桥' },
+  mine: { pos: new THREE.Vector3(-24, 10, 90), target: new THREE.Vector3(-58, 3.6, 70), name: '废弃矿场' },
 };
 
 let camTween = null;
 let currentView = 'overview';
 let touring = false;
-const tourOrder = ['overview', 'factory', 'cabin', 'mall', 'river'];
+const tourOrder = ['overview', 'factory', 'cabin', 'mall', 'river', 'mine'];
 let tourIndex = 0;
 let tourTimer = 0;
 
@@ -243,6 +374,9 @@ function applyLighting(night, time) {
   const theta = THREE.MathUtils.degToRad(140);
   sunDir.setFromSphericalCoords(1, phi, theta);
   skyU.sunPosition.value.copy(sunDir);
+  sunGlow.position.copy(sunDir).multiplyScalar(1600);
+  sunGlowMat.color.copy(sunColorDay).lerp(sunColorDusk, clamp(night / 0.58, 0, 1));
+  sunGlowMat.opacity = clamp(1.0 - night * 1.55, 0, 1) * 0.6;
 
   sunLight.position.copy(sunDir).multiplyScalar(260);
   sunLight.intensity = Math.max(0, 1 - night * 1.35) * 2.65;
@@ -296,6 +430,7 @@ window.addEventListener('keydown', (event) => {
   if (key === '3') { stopTour(); flyTo('cabin'); }
   if (key === '4') { stopTour(); flyTo('mall'); }
   if (key === '5') { stopTour(); flyTo('river'); }
+  if (key === '6') { stopTour(); flyTo('mine'); }
   if (key === 'n') cyclePhase();
   if (key === 't') { if (touring) stopTour(); else startTour(); }
   if (key === 'h') document.body.classList.toggle('ui-hidden');
@@ -348,6 +483,10 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  if (composer) {
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(window.innerWidth, window.innerHeight);
+  }
 });
 
 /* ------------------------------------------------------------------ */
@@ -378,6 +517,7 @@ function animate() {
   currentNight = damp(currentNight, targetNight, 1.9, dt);
   if (Math.abs(currentNight - targetNight) < 0.001) currentNight = targetNight;
   applyLighting(currentNight, time);
+  updateNightSky(time, dt, currentNight);
   river.setFog?.(scene.fog.color, scene.fog.density);
 
   environment.update(time, dt, currentNight);
@@ -389,6 +529,7 @@ function animate() {
   cabin.update(time, dt, currentNight);
   mall.update(time, dt, currentNight);
   river.update(time, dt, currentNight);
+  mine.update(time, dt, currentNight);
   people.update(time, dt);
 
   if (camTween) {
@@ -414,7 +555,8 @@ function animate() {
   controls.update();
   shadowTick++;
   if (shadowTick % 3 === 0) renderer.shadowMap.needsUpdate = true;
-  renderer.render(scene, camera);
+  if (composer) composer.render(dt);
+  else renderer.render(scene, camera);
 
   frames++;
   // Use the unclamped delta so a genuinely slow frame is not reported as 20 FPS.
@@ -436,6 +578,8 @@ window.__VALLEY__ = {
   camera,
   renderer,
   controls,
+  composer,
+  bloomPass,
   flyTo,
   cyclePhase,
   startTour,
@@ -462,5 +606,5 @@ window.__VALLEY__ = {
     skySunY: skyU.sunPosition.value.y,
   }),
   views: Object.keys(VIEWS),
-  parts: { environment, factory, cabin, mall, river, people },
+  parts: { environment, factory, cabin, mall, river, people, mine },
 };

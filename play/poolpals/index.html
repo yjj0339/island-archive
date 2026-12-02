@@ -148,6 +148,8 @@
 
   <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
 
+  <div class="dive-veil" aria-hidden="true"><i></i><i></i></div>
+
   <main>
     <!-- ============ FILM ============ -->
     <section class="film" id="film" aria-label="Opening film: Deep End, a short film about not sharing">
@@ -182,7 +184,7 @@
         </div>
       </div>
 
-      <a class="film-scroll" href="#top">
+      <a class="film-scroll" href="#pool">
         <span>SCROLL TO DIVE IN</span>
         <i aria-hidden="true"></i>
       </a>
@@ -298,9 +300,10 @@
             <canvas id="pool-canvas" aria-label="Interactive 3D pool with six Pool Pals dog toys. Drag to orbit and click a toy to select it."></canvas>
             <div class="pool-hud">
               <span class="pool-live"><i></i> LIVE POOL</span>
-              <span class="pool-hint" id="pool-hint">DRAG TO ORBIT · CLICK A TOY</span>
+              <span class="pool-hint" id="pool-hint">DRAG TO ORBIT · CLICK A TOY · TAP WATER TO TOSS</span>
               <div class="pool-tools">
                 <button id="orbit-toggle" type="button" aria-pressed="true">AUTO-SPIN ON</button>
+                <button id="throw-ball" type="button">TOSS A BALL</button>
                 <button id="pool-reset" type="button">RESET VIEW</button>
               </div>
             </div>

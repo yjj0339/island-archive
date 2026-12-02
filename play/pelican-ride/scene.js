@@ -4,6 +4,9 @@
 
   const canvas = document.getElementById('scene');
   const ctx = canvas.getContext('2d', { alpha: false });
+
+  const nightHits = { lighthouse: null, lanterns: [] };
+  const lanternWishes = [0, 0, 0];
   const TAU = Math.PI * 2;
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -22,6 +25,22 @@
     const v = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
     return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
   }
+
+  const QUALITY = {
+    low: false,
+    stars: 84,
+    waveRows: 15,
+    waveCols: 13,
+    grass: 130,
+    flowers: 70,
+    fringe: 40,
+    wildflowers: 15,
+    motes: 34,
+    petals: 12,
+    fireflies: 26,
+    dustCap: 60,
+    tracks: 72
+  };
 
   const MOODS = [
     {
@@ -206,6 +225,68 @@
       warm: '#FFCB94',
       cool: '#7E8DAE',
       ray: '#FFC993'
+    },
+    {
+      id: 'night',
+      name: '夜色',
+      clock: '21:36',
+      night: 1,
+      sunX: 0.79,
+      sunY: 0.32,
+      sunSize: 1,
+      skyTop: '#0B1226',
+      skyMid: '#152340',
+      skyLow: '#27395C',
+      haze: '#3A4E6D',
+      cloud: '#394A66',
+      cloudShade: '#26344B',
+      sun: '#E9EDF6',
+      sunEdge: '#B9C6DC',
+      glow: '#6F87AE',
+      seaTop: '#1B3049',
+      seaBottom: '#2C4857',
+      seaHaze: '#3E5670',
+      seaGlint: '#B9D3E6',
+      farLand: '#2A394B',
+      midLand: '#1D2C3B',
+      nearLand: '#141F2A',
+      treeFar: '#243647',
+      treeMid: '#192A38',
+      treeNear: '#111E29',
+      grassFar: '#2B3D3B',
+      grassMid: '#1E2E2E',
+      grassNear: '#152322',
+      grassInk: '#0D1618',
+      pathTop: '#3F4C57',
+      pathBottom: '#2C373F',
+      pathLine: '#1E262C',
+      flowerA: '#8C5F63',
+      flowerB: '#9DA8B5',
+      flowerC: '#9A7A52',
+      ink: '#C8D4E3',
+      softInk: '#9AA9BC',
+      pelican: '#E6ECF6',
+      pelicanShade: '#B7C3D6',
+      pelicanCool: '#93A4BC',
+      wing: '#CBD6E6',
+      beak: '#D08A54',
+      beakEdge: '#9E5D33',
+      pouch: '#D9A06A',
+      feet: '#C9803F',
+      scarf: '#A9453D',
+      scarfLight: '#D4796B',
+      frame: '#2C545A',
+      frameDeep: '#18383D',
+      chrome: '#DCE6F2',
+      cream: '#DCE6F2',
+      leather: '#6F4530',
+      brass: '#A9824E',
+      basket: '#7E5E3C',
+      shadow: '#0A131C',
+      dust: '#7C8FA6',
+      warm: '#FFC98C',
+      cool: '#4D6B8C',
+      ray: '#B9D3EA'
     }
   ];
 
@@ -216,6 +297,7 @@
       if (typeof v === 'string' && v[0] === '#') p[key] = hexToRgb(v);
       else p[key] = v;
     }
+    if (typeof def.night !== 'number') p.night = 0;
     return p;
   }
 
@@ -243,7 +325,23 @@
     mouse: { x: 0, y: 0, tx: 0, ty: 0 },
     dust: [],
     dustAcc: 0,
-    hintTimer: 0
+    hintTimer: 0,
+    touch: { active: false },
+    steer: 0,
+    steerT: 0,
+    lean: 0,
+    shells: [],
+    sparks: [],
+    tracks: [],
+    shellsFound: 0,
+    photosTaken: 0,
+    nextShellAt: 2400,
+    nextPhotoAt: 5600,
+    photoInterval: 5600,
+    nextKm: 1,
+    flash: 0,
+    trackAcc: 0.06,
+    audioAcc: 0
   };
 
   const L = {
@@ -310,7 +408,22 @@
   function resize() {
     state.W = window.innerWidth;
     state.H = window.innerHeight;
-    state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const low = !!coarse || state.W < 780 || state.H < 540;
+    QUALITY.low = low;
+    QUALITY.stars = low ? 54 : 84;
+    QUALITY.waveRows = low ? 10 : 15;
+    QUALITY.waveCols = low ? 9 : 13;
+    QUALITY.grass = low ? 82 : 130;
+    QUALITY.flowers = low ? 46 : 70;
+    QUALITY.fringe = low ? 24 : 40;
+    QUALITY.wildflowers = low ? 10 : 15;
+    QUALITY.motes = low ? 16 : 34;
+    QUALITY.petals = low ? 6 : 12;
+    QUALITY.fireflies = low ? 14 : 26;
+    QUALITY.dustCap = low ? 26 : 60;
+    QUALITY.tracks = low ? 36 : 72;
+    state.dpr = Math.min(window.devicePixelRatio || 1, low ? 1.75 : 2);
     canvas.width = Math.round(state.W * state.dpr);
     canvas.height = Math.round(state.H * state.dpr);
     canvas.style.width = state.W + 'px';
@@ -333,7 +446,7 @@
   }
 
   function applyPalette(dt) {
-    const k = 1 - Math.exp(-dt * 3.1);
+    const k = 1 - Math.exp(-dt * 1.5);
     for (const key in targetPal) {
       const b = targetPal[key];
       if (Array.isArray(b)) {
@@ -353,6 +466,7 @@
 
   function drawSky() {
     const { W, H, horizon } = L;
+    const night = clamp(pal.night || 0, 0, 1);
     const sky = ctx.createLinearGradient(0, 0, 0, horizon + 50);
     sky.addColorStop(0, rr(pal.skyTop, 1));
     sky.addColorStop(0.48, rr(pal.skyMid, 1));
@@ -361,11 +475,28 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, horizon + 70);
 
+    // stars settle in as the light fades
+    if (night > 0.01) {
+      for (let i = 0; i < 56; i++) {
+        const x = hash2(i, 7.7) * W + state.mouse.x * 2.2;
+        const y = hash2(i, 9.1) * horizon * 0.74;
+        const tw = 0.5 + 0.5 * Math.sin(state.t * (0.7 + hash2(i, 3.3) * 1.7) + i * 1.9);
+        const a = night * (0.22 + 0.78 * tw) * (0.3 + 0.7 * hash2(i, 5.5));
+        if (a < 0.03) continue;
+        const r = 0.6 + hash2(i, 11.1) * 1.3;
+        ctx.globalAlpha = a;
+        ctx.fillStyle = '#e2eeff';
+        ctx.fillRect(x - r * 0.5, y - r * 0.5, r, r);
+      }
+      ctx.globalAlpha = 1;
+    }
+
     const sx = pal.sunX * W + state.mouse.x * 6;
     const sy = pal.sunY * H;
     const sr = H * 0.05 * pal.sunSize;
 
     ctx.save();
+    ctx.globalAlpha = 1 - night;
     const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(W, H) * 0.52);
     glow.addColorStop(0, rr(pal.sun, 0.52));
     glow.addColorStop(0.12, rr(pal.glow, 0.34));
@@ -375,6 +506,8 @@
     ctx.fillRect(0, 0, W, horizon + 80);
     ctx.restore();
 
+    ctx.save();
+    ctx.globalAlpha = 1 - night;
     const core = ctx.createRadialGradient(sx - sr * 0.22, sy - sr * 0.26, sr * 0.1, sx, sy, sr * 1.05);
     core.addColorStop(0, 'rgba(255,253,246,0.98)');
     core.addColorStop(0.4, rr(pal.sun, 0.98));
@@ -389,6 +522,42 @@
     ctx.strokeStyle = rr(pal.sun, 0.2);
     ctx.lineWidth = 1;
     ctx.stroke();
+    ctx.restore();
+
+    // moon rises as the sun lets go of the day
+    if (night > 0.01) {
+      const mx = W * 0.8 + state.mouse.x * 3;
+      const my = H * 0.19;
+      const mr = H * 0.034;
+      ctx.save();
+      ctx.globalAlpha = night;
+      const halo = ctx.createRadialGradient(mx, my, mr * 0.6, mx, my, mr * 5.4);
+      halo.addColorStop(0, rr(pal.glow, 0.22));
+      halo.addColorStop(0.42, rr(pal.glow, 0.07));
+      halo.addColorStop(1, rr(pal.glow, 0));
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(mx, my, mr * 5.4, 0, TAU);
+      ctx.fill();
+
+      const disc = ctx.createRadialGradient(mx - mr * 0.32, my - mr * 0.36, mr * 0.1, mx, my, mr);
+      disc.addColorStop(0, 'rgba(255,255,250,0.99)');
+      disc.addColorStop(0.7, rr(pal.sun, 0.97));
+      disc.addColorStop(1, rr(pal.sunEdge, 0.9));
+      ctx.fillStyle = disc;
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, TAU);
+      ctx.fill();
+
+      const craters = [[-0.3, 0.12, 0.2], [0.24, -0.2, 0.14], [0.13, 0.3, 0.11], [-0.08, -0.34, 0.08]];
+      craters.forEach((c) => {
+        ctx.beginPath();
+        ctx.arc(mx + c[0] * mr, my + c[1] * mr, c[2] * mr, 0, TAU);
+        ctx.fillStyle = 'rgba(126, 143, 172, 0.16)';
+        ctx.fill();
+      });
+      ctx.restore();
+    }
 
     // clouds
     const span = W * 1.5;
@@ -465,13 +634,13 @@
     ctx.stroke();
 
     // wave dashes
-    const rows = 15;
+    const rows = QUALITY.waveRows;
     for (let r = 0; r < rows; r++) {
       const f = (r + 1) / rows;
       const y = horizon + 4 + Math.pow(f, 1.55) * (seaBottom - horizon - 8);
       const alpha = 0.12 + f * 0.2;
       const dashW = 6 + f * 23;
-      for (let j = 0; j < 13; j++) {
+      for (let j = 0; j < QUALITY.waveCols; j++) {
         const wx = j * 160 + hash2(r, j) * 120 + r * 37;
         let x = ((wx - state.distance * 0.055) % (W + 200) + (W + 200)) % (W + 200) - 100 + state.mouse.x * 18;
         if (x < -60 || x > W + 60) continue;
@@ -503,8 +672,48 @@
     }
 
     // boats
+    drawShoreFoam();
     drawBoat(W * 0.615, horizon + (seaBottom - horizon) * 0.24, 0.72, 0.9);
     drawBoat(W * 0.3, horizon + (seaBottom - horizon) * 0.48, 1, 0.75);
+  }
+
+  function drawShoreFoam() {
+    const { W, seaBottom } = L;
+    const rows = QUALITY.low ? 2 : 3;
+    const cols = QUALITY.low ? 8 : 12;
+    const span = W + 240;
+    for (let r = 0; r < rows; r++) {
+      const y = seaBottom - 15 - r * 4.5;
+      for (let j = 0; j < cols; j++) {
+        const wx = j * 132 + hash2(r, j) * 90 + r * 57;
+        let x = ((wx - state.distance * 0.085) % span + span) % span - 120 + state.mouse.x * 26;
+        if (x < -60 || x > W + 60) continue;
+        const pulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(state.t * 1.35 + j * 1.7 + r * 2.1));
+        const w = (7 + hash2(j, r + 4) * 18) * (0.6 + pulse * 0.6);
+        ctx.beginPath();
+        ctx.ellipse(x, y - pulse * 1.4, w, 1.1 + pulse, 0, 0, TAU);
+        ctx.fillStyle = rr(mix(pal.cream, pal.cloud, 0.45), 0.2 + pulse * 0.22);
+        ctx.fill();
+        if (r === 0) {
+          ctx.beginPath();
+          ctx.ellipse(x + w * 0.32, y + 1.2, w * 0.42, 0.8, 0, 0, TAU);
+          ctx.fillStyle = rr(pal.haze, 0.18 * pulse);
+          ctx.fill();
+          if (pulse > 0.55) {
+            ctx.beginPath();
+            ctx.arc(x + w * 0.3, y - 2.4 - pulse * 2.6, 0.6 + pulse * 0.7, 0, TAU);
+            ctx.fillStyle = rr(pal.cloud, 0.34 * pulse);
+            ctx.fill();
+          }
+        }
+      }
+    }
+    const hz = ctx.createLinearGradient(0, seaBottom - 30, 0, seaBottom - 6);
+    hz.addColorStop(0, rr(pal.haze, 0));
+    hz.addColorStop(0.65, rr(pal.haze, 0.2));
+    hz.addColorStop(1, rr(pal.haze, 0));
+    ctx.fillStyle = hz;
+    ctx.fillRect(0, seaBottom - 30, W, 24);
   }
 
   function drawBoat(x, y, s, a) {
@@ -544,6 +753,8 @@
 
   function drawHeadland() {
     const { W, horizon, H } = L;
+    const night = clamp(pal.night || 0, 0, 1);
+    if (night < 0.3) nightHits.lighthouse = null;
     const span = W * 1.7;
     let shift = (state.distance * 0.06) % span;
     for (let k = -1; k <= 1; k++) {
@@ -585,6 +796,47 @@
       const lx = left + lt * width;
       const ly = horizon + 2 - headlandProfile(lt, height);
       const lh = H * 0.026;
+
+      // rotating lighthouse beams — the night's storyteller
+      if (night > 0.05) {
+        const flashAge = state.t - (state.lighthouseFlash || -99);
+        const flash = flashAge >= 0 && flashAge < 1.8 ? Math.exp(-flashAge * 2.2) : 0;
+        const len = W * 0.4 * (1 + flash * 0.16);
+        const a = state.t * 0.5 + k * 1.1;
+        const ox = lx;
+        const oy = ly - lh * 0.74;
+        const dx = Math.cos(a);
+        const dy = Math.sin(a);
+        const nx = -dy;
+        const ny = dx;
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 231, 174, ${(0.13 + flash * 0.24) * night})`;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + dx * len + nx * len * (0.13 + flash * 0.06), oy + dy * len + ny * len * (0.13 + flash * 0.06));
+        ctx.lineTo(ox + dx * len - nx * len * (0.13 + flash * 0.06), oy + dy * len - ny * len * (0.13 + flash * 0.06));
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 243, 204, ${(0.24 + flash * 0.4) * night})`;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + dx * len * 0.92 + nx * len * (0.034 + flash * 0.018), oy + dy * len * 0.92 + ny * len * (0.034 + flash * 0.018));
+        ctx.lineTo(ox + dx * len * 0.92 - nx * len * (0.034 + flash * 0.018), oy + dy * len * 0.92 - ny * len * (0.034 + flash * 0.018));
+        ctx.closePath();
+        ctx.fill();
+        if (flash > 0.02) {
+          ctx.strokeStyle = `rgba(255, 243, 204, ${flash * 0.5 * night})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 4 + flashAge * 26, 0, TAU);
+          ctx.stroke();
+        }
+        ctx.restore();
+        if (lx > -30 && lx < W + 30 && (!nightHits.lighthouse || Math.abs(lx - W * 0.5) < Math.abs(nightHits.lighthouse.x - W * 0.5))) {
+          nightHits.lighthouse = { x: lx, y: ly - lh * 0.74, r: W < 640 ? 34 : 26 };
+        }
+      }
+
       ctx.beginPath();
       ctx.moveTo(lx - 2.4, ly);
       ctx.lineTo(lx - 1.5, ly - lh);
@@ -912,7 +1164,7 @@
 
     // painterly field texture: short grass strokes on the middle slope
     const texOffset = state.distance * 0.34 + state.mouse.x * 22;
-    for (let i = 0; i < 130; i++) {
+    for (let i = 0; i < QUALITY.grass; i++) {
       const wx = i * 25 + hash2(i, 1.7) * 22;
       const x = wx - texOffset;
       if (x < -20 || x > W + 20) continue;
@@ -937,7 +1189,7 @@
 
     // flower specks on the slope
     const offset = state.distance * 0.5 + state.mouse.x * 20;
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < QUALITY.flowers; i++) {
       const wx = i * 53 + hash(i * 3.7) * 40;
       const x = wx - offset;
       if (x < -20 || x > L.W + 20) continue;
@@ -1359,7 +1611,7 @@
 
     // fine grass fringe along the bottom edge
     const fringeOffset = state.distance * 1.62 + state.mouse.x * 86;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < QUALITY.fringe; i++) {
       const wx = i * 46 + hash2(i, 3.9) * 34;
       const x = wx - fringeOffset;
       if (x < -30 || x > W + 30) continue;
@@ -1381,7 +1633,7 @@
 
     // low wildflowers scattered along the near verge
     const fOffset = state.distance * 1.7 + state.mouse.x * 92;
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < QUALITY.wildflowers; i++) {
       const span = W + 160;
       const x = ((i * 137 + hash2(i, 2.1) * 120 - fOffset) % span + span) % span - 80;
       const stemH = 16 + hash2(i, 5.4) * 46;
@@ -1423,6 +1675,249 @@
     ctx.fillRect(0, H * 0.9, W, H * 0.1);
   }
 
+  function pathLaneY(f) {
+    return L.pathTop + (L.H - L.pathTop) * f;
+  }
+
+  function updateJourney(dt) {
+    const ahead = state.distance + L.W + 280;
+    let guard = 0;
+    while (state.nextShellAt < ahead && guard < 5) {
+      state.shells.push({
+        wx: state.nextShellAt,
+        f: 0.34 + Math.random() * 0.4,
+        seed: Math.random() * 10,
+        pearl: Math.random() < 0.16,
+        taken: false
+      });
+      state.nextShellAt += 1350 + Math.random() * 1400;
+      guard++;
+    }
+
+    for (let i = state.shells.length - 1; i >= 0; i--) {
+      const s = state.shells[i];
+      const x = s.wx - state.distance;
+      if (x < -70) {
+        state.shells.splice(i, 1);
+        continue;
+      }
+      if (!s.taken && state.playing && state.speed > 0.08 && x < L.bikeX + 20 && x > L.bikeX - 70) {
+        s.taken = true;
+        state.shellsFound++;
+        const y = pathLaneY(s.f);
+        for (let k = 0; k < 9; k++) {
+          state.sparks.push({
+            x: L.bikeX + 10,
+            y,
+            vx: (Math.random() - 0.5) * 60,
+            vy: -20 - Math.random() * 55,
+            life: 0,
+            max: 0.6 + Math.random() * 0.6,
+            r: 0.8 + Math.random() * 1.6
+          });
+        }
+        if (state.shellsFound === 1) showToast('拾到第一枚贝壳');
+        else if (state.shellsFound % 5 === 0) showToast('贝壳 ' + state.shellsFound + ' 枚 · 海风正好');
+        pulseJourney();
+        if (window.PelicanAudio) window.PelicanAudio.chime();
+      }
+    }
+
+    const photoX = state.nextPhotoAt - state.distance;
+    if (state.playing && state.speed > 0.08 && photoX < L.bikeX + 24 && photoX > L.bikeX - 90) {
+      state.photosTaken++;
+      state.nextPhotoAt += state.photoInterval;
+      state.flash = 1;
+      showToast('拍照点 ' + String(state.photosTaken).padStart(2, '0') + ' · 已记录');
+      pulseJourney();
+      if (window.PelicanAudio) window.PelicanAudio.shutter();
+    }
+
+    const km = state.distance * 0.000075;
+    if (km >= state.nextKm) {
+      showToast('沿海第 ' + state.nextKm + ' 公里');
+      state.nextKm++;
+    }
+
+    state.flash *= Math.exp(-dt * 3.6);
+
+    for (let i = state.sparks.length - 1; i >= 0; i--) {
+      const p = state.sparks[i];
+      p.life += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 70 * dt;
+      if (p.life > p.max) state.sparks.splice(i, 1);
+    }
+  }
+
+  function drawShells() {
+    const k = clamp(L.scale, 0.72, 1.15);
+    for (let i = 0; i < state.shells.length; i++) {
+      const s = state.shells[i];
+      if (s.taken) continue;
+      const x = s.wx - state.distance;
+      if (x < -40 || x > L.W + 40) continue;
+      const y = pathLaneY(s.f);
+      const bob = Math.sin(state.t * 2 + s.seed * 4) * 1.2;
+      ctx.save();
+      ctx.translate(x, y + bob);
+      ctx.rotate((s.seed - 5) * 0.16);
+
+      ctx.beginPath();
+      ctx.ellipse(0, 5 * k, 8 * k, 2.2 * k, 0, 0, TAU);
+      ctx.fillStyle = rr(pal.pathLine, 0.2);
+      ctx.fill();
+
+      if (s.pearl) {
+        const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, 18 * k);
+        glow.addColorStop(0, 'rgba(255, 244, 218, 0.4)');
+        glow.addColorStop(1, 'rgba(255, 244, 218, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18 * k, 0, TAU);
+        ctx.fill();
+      }
+
+      const g = ctx.createLinearGradient(0, -7 * k, 0, 7 * k);
+      g.addColorStop(0, rr(pal.cream, 0.98));
+      g.addColorStop(0.6, rr(mix(pal.cream, pal.flowerB, 0.4), 0.98));
+      g.addColorStop(1, rr(mix(pal.flowerA, pal.cream, 0.35), 0.95));
+      ctx.beginPath();
+      ctx.moveTo(0, -6.4 * k);
+      ctx.quadraticCurveTo(7.6 * k, -5.2 * k, 8.2 * k, 1.8 * k);
+      ctx.quadraticCurveTo(4.4 * k, 7.4 * k, 0, 7.4 * k);
+      ctx.quadraticCurveTo(-4.4 * k, 7.4 * k, -8.2 * k, 1.8 * k);
+      ctx.quadraticCurveTo(-7.6 * k, -5.2 * k, 0, -6.4 * k);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = rr(pal.ink, 0.24);
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+
+      ctx.strokeStyle = rr(pal.beakEdge, 0.28);
+      ctx.lineWidth = 0.7;
+      for (let r = -2; r <= 2; r++) {
+        ctx.beginPath();
+        ctx.moveTo(r * 1.4 * k, 5.6 * k);
+        ctx.quadraticCurveTo(r * 2.4 * k, 0, r * 3.3 * k, -5.4 * k);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 5.6 * k, 1.5 * k, 0, TAU);
+      ctx.fillStyle = rr(pal.flowerA, 0.5);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawStops() {
+    const x = state.nextPhotoAt - state.distance;
+    if (x < -140 || x > L.W + 140) return;
+    const wx = state.nextPhotoAt;
+    const y = pathEdgeY(wx) + 2;
+    const k = clamp(L.scale, 0.7, 1.1);
+    const pulse = 0.6 + 0.4 * Math.sin(state.t * 1.6);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0.6, -30 * k);
+    ctx.strokeStyle = rr(pal.leather, 0.7);
+    ctx.lineWidth = 2.2 * k;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.translate(0.6, -30 * k);
+    ctx.rotate(-0.06);
+    ctx.fillStyle = rr(pal.cream, 0.92);
+    ctx.fillRect(-11 * k, -12 * k, 22 * k, 15 * k);
+    ctx.strokeStyle = rr(pal.ink, 0.4);
+    ctx.lineWidth = 1 * k;
+    ctx.strokeRect(-11 * k, -12 * k, 22 * k, 15 * k);
+    ctx.beginPath();
+    ctx.arc(0, -4.2 * k, 4.2 * k, 0, TAU);
+    ctx.fillStyle = rr(pal.frame, 0.86);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, -4.2 * k, 2 * k, 0, TAU);
+    ctx.fillStyle = rr(pal.cream, 0.8);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(6.2 * k, -9.2 * k, 1.1 * k, 0, TAU);
+    ctx.fillStyle = rr(pal.scarf, 0.9);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(x, y - 30 * k, 13 * k, 0, TAU);
+    ctx.fillStyle = rr(pal.sun, 0.08 * pulse);
+    ctx.fill();
+  }
+
+  function updateTracks(dt) {
+    let guard = 0;
+    if (state.playing && state.speed > 0.1) {
+      state.trackAcc += dt * state.speed;
+      while (state.trackAcc > 0.05 && guard < 10) {
+        state.trackAcc -= 0.05;
+        if (state.tracks.length >= QUALITY.tracks) state.tracks.shift();
+        state.tracks.push({
+          wx: state.distance + L.bikeX - 112 * L.scale + state.steer * 18,
+          y: L.groundY + 1 + (Math.random() - 0.5) * 1.6,
+          life: 0
+        });
+        guard++;
+      }
+    } else {
+      state.trackAcc = 0;
+    }
+    for (let i = state.tracks.length - 1; i >= 0; i--) {
+      const t = state.tracks[i];
+      t.life += dt;
+      if (t.wx - state.distance < -80) state.tracks.splice(i, 1);
+    }
+  }
+
+  function drawTracks() {
+    for (let i = 0; i < state.tracks.length; i++) {
+      const t = state.tracks[i];
+      const x = t.wx - state.distance;
+      if (x < -40) continue;
+      const fade = clamp(1 - t.life / 16, 0, 1);
+      const a = 0.24 * fade;
+      ctx.beginPath();
+      ctx.moveTo(x, t.y);
+      ctx.lineTo(x + 8, t.y + 0.8);
+      ctx.strokeStyle = rr(pal.pathLine, a);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + 1, t.y - 4.2);
+      ctx.lineTo(x + 8, t.y - 3.4);
+      ctx.strokeStyle = rr(pal.pathLine, a * 0.65);
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + 2, t.y - 3.4);
+      ctx.lineTo(x + 7, t.y - 2.7);
+      ctx.strokeStyle = rr(pal.cream, a * 0.5);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+  }
+
+  function drawSparks() {
+    for (let i = 0; i < state.sparks.length; i++) {
+      const p = state.sparks[i];
+      const k = 1 - p.life / p.max;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * (0.6 + k), 0, TAU);
+      ctx.fillStyle = rr(pal.sun, 0.5 * k);
+      ctx.fill();
+    }
+  }
+
   /* ------------------------------------------------------------------ */
   /* atmosphere                                                          */
   /* ------------------------------------------------------------------ */
@@ -1450,11 +1945,67 @@
       ctx.lineWidth = 1.2;
       ctx.stroke();
     });
+
+    for (let i = 0; i < 2; i++) {
+      const span = W * 1.35;
+      const base = i === 0 ? 0.18 : 0.72;
+      const x =
+        ((base * W - state.distance * 0.05 - state.t * (7 + i * 2)) % span + span) % span - W * 0.15 + state.mouse.x * 30;
+      const y = H * (0.16 + i * 0.07) + Math.sin(state.t * 0.55 + i * 2.4) * 8;
+      const flap = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(state.t * (2.2 + i * 0.4) + i));
+      drawGull(x, y, i === 0 ? 1.15 : 0.92, flap, i === 0 ? 0.72 : 0.56);
+    }
+  }
+
+  function drawGull(x, y, s, flap, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.globalAlpha = alpha;
+    const body = ctx.createLinearGradient(-8, -3, 9, 4);
+    body.addColorStop(0, rr(pal.cream, 0.95));
+    body.addColorStop(1, rr(mix(pal.cream, pal.pelicanShade, 0.45), 0.95));
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7.2, 2.6, -0.08, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(6.2, -1.4, 2.1, 0, TAU);
+    ctx.fillStyle = rr(pal.cream, 0.98);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(8, -1.7);
+    ctx.lineTo(11.4, -0.7);
+    ctx.lineTo(8, 0.1);
+    ctx.closePath();
+    ctx.fillStyle = rr(pal.beak, 0.9);
+    ctx.fill();
+
+    const lift = 3.5 + flap * 5.5;
+    ctx.beginPath();
+    ctx.moveTo(-1, -1.2);
+    ctx.quadraticCurveTo(-5, -2.5 - lift, -12, -2.2 - lift * 0.72);
+    ctx.quadraticCurveTo(-6.5, -0.6, -1.4, 0.4);
+    ctx.fillStyle = rr(pal.cream, 0.82);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-0.6, 0);
+    ctx.quadraticCurveTo(2, 1.6 + lift * 0.55, 9, 1.2 + lift * 0.45);
+    ctx.quadraticCurveTo(4, 2.2, 0.4, 1.4);
+    ctx.fillStyle = rr(mix(pal.cream, pal.pelicanShade, 0.22), 0.72);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-12, -2.2 - lift * 0.72);
+    ctx.quadraticCurveTo(-6, -1.6 - lift * 0.5, -1.5, -0.4);
+    ctx.strokeStyle = rr(pal.ink, 0.28);
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawMotes() {
     const { W, H } = L;
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < QUALITY.motes; i++) {
       const speed = 3 + hash2(i, 2) * 7;
       let x = (hash2(i, 1) * W + state.t * speed - state.distance * 0.06) % (W + 80);
       if (x < -40) x += W + 80;
@@ -1473,16 +2024,139 @@
     }
   }
 
+  function drawFireflies() {
+    const night = clamp(pal.night || 0, 0, 1);
+    if (night < 0.03) return;
+    const { W, H } = L;
+    for (let i = 0; i < QUALITY.fireflies; i++) {
+      const span = W + 120;
+      let x = (hash2(i, 3.1) * W + Math.sin(state.t * (0.32 + hash2(i, 8.2) * 0.3) + i * 1.7) * 34 + state.distance * 0.025) % span;
+      if (x < -60) x += span;
+      const y = H * (0.62 + hash2(i, 5.7) * 0.31) + Math.sin(state.t * 0.75 + i * 2.1) * 12;
+      const pulse = Math.pow(0.5 + 0.5 * Math.sin(state.t * (1.1 + hash2(i, 2.2) * 1.1) + i * 2.6), 3);
+      const a = night * (0.12 + pulse * 0.8);
+      ctx.globalAlpha = a * 0.16;
+      ctx.fillStyle = '#ffd684';
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#fff4be';
+      ctx.beginPath();
+      ctx.arc(x, y, 1.5, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawShootingStar() {
+    const night = clamp(pal.night || 0, 0, 1);
+    if (night < 0.35) return;
+    const { W, H } = L;
+    const period = 9.5;
+    const p = (state.t % period) / period;
+    if (p > 0.085) return;
+    const k = p / 0.085;
+    const x = W * (0.72 - 0.38 * k);
+    const y = H * (0.055 + 0.16 * k);
+    const tail = W * 0.09;
+    const a = Math.sin(k * Math.PI) * 0.9 * night;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = '#fff8e6';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + tail, y - tail * 0.3);
+    ctx.stroke();
+    ctx.globalAlpha = a * 0.9;
+    ctx.fillStyle = '#fffdf2';
+    ctx.beginPath();
+    ctx.arc(x, y, 1.8, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawNightLife() {
+    const night = clamp(pal.night || 0, 0, 1);
+    nightHits.lanterns.length = 0;
+    if (night < 0.2) return;
+    const { W, H, horizon, seaBottom } = L;
+
+    // paper lanterns rising off the beach
+    const lanterns = [
+      { x: 0.14, y: 0.63, phase: 0.4, speed: 0.02 },
+      { x: 0.82, y: 0.69, phase: 2.1, speed: 0.017 },
+      { x: 0.9, y: 0.52, phase: 4.2, speed: 0.024 }
+    ];
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (let li = 0; li < lanterns.length; li++) {
+      const l = lanterns[li];
+      const rise = (state.t * l.speed + l.phase * 0.12) % 1;
+      const wishAge = lanternWishes[li] ? state.t - lanternWishes[li] : 99;
+      const wish = wishAge >= 0 && wishAge < 2.4 ? Math.max(0, 1 - wishAge / 2.4) : 0;
+      const x = W * l.x + Math.sin(state.t * 0.3 + l.phase) * W * 0.012;
+      const y = H * (l.y - rise * 0.32) - wish * 26;
+      const flick = 0.75 + 0.25 * Math.sin(state.t * 3.1 + l.phase * 4);
+      ctx.globalAlpha = night * (0.08 + wish * 0.16) * flick;
+      ctx.fillStyle = '#ffb85c';
+      ctx.beginPath();
+      ctx.arc(x, y, 10 + wish * 9, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = night * (0.24 + wish * 0.3) * flick;
+      ctx.beginPath();
+      ctx.arc(x, y, 4.6 + wish * 2.4, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = night * 0.9 * flick;
+      ctx.fillStyle = '#ffd79a';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 2.1, 3.3, 0, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = night * 0.95 * flick;
+      ctx.fillStyle = '#fff0c8';
+      ctx.beginPath();
+      ctx.arc(x, y + 0.6, 0.9, 0, TAU);
+      ctx.fill();
+      if (wish > 0.02) {
+        for (let si = 0; si < 6; si++) {
+          const ang = si * 1.047 + state.t * 0.6;
+          const rad = 14 + (1 - wish) * 26;
+          ctx.globalAlpha = wish * 0.8 * night;
+          ctx.fillStyle = '#ffe9b0';
+          ctx.fillRect(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad * 0.8, 1.4, 1.4);
+        }
+      }
+      nightHits.lanterns.push({ x, y, r: W < 640 ? 30 : 22, index: li });
+    }
+
+    // bioluminescent plankton blinking along the shore
+    for (let i = 0; i < 26; i++) {
+      const x = hash2(i, 4.1) * W;
+      const y = horizon + (seaBottom - horizon) * (0.12 + 0.88 * hash2(i, 8.3));
+      const tw = 0.5 + 0.5 * Math.sin(state.t * 1.6 + i * 1.7);
+      const a = night * (0.08 + 0.3 * tw) * (0.3 + 0.7 * hash2(i, 2.9));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#9fe9ff';
+      ctx.fillRect(x, y, 1.4, 1.4);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
   function updateDust(dt) {
     const { W } = L;
     if (!state.playing) return;
     if (state.speed > 0.15) {
-      state.dustAcc += dt * (10 + state.speed * 20);
+      state.dustAcc += dt * (10 + state.speed * 20) * (QUALITY.low ? 0.7 : 1);
       while (state.dustAcc > 1) {
         state.dustAcc -= 1;
+        if (state.dust.length >= QUALITY.dustCap) continue;
         const side = Math.random() < 0.5 ? -1 : 1;
         state.dust.push({
-          x: L.bikeX - 112 * L.scale + (Math.random() - 0.5) * 22 * L.scale,
+          x: L.bikeX - 112 * L.scale + state.steer * 18 + (Math.random() - 0.5) * 22 * L.scale,
           y: L.groundY - 3 + (Math.random() - 0.5) * 5,
           vx: -18 - Math.random() * 46 * state.speed,
           vy: -8 - Math.random() * 26,
@@ -1523,7 +2197,7 @@
   function drawPetals() {
     const { W, H } = L;
     const span = W + 180;
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < QUALITY.petals; i++) {
       const speed = 12 + hash2(i, 1.6) * 22;
       let x = ((i * 173 + hash2(i, 2.2) * 160 - state.t * speed - state.distance * 0.12) % span + span) % span - 90;
       const y = H * (0.5 + hash2(i, 3.7) * 0.44) + Math.sin(state.t * 0.9 + i * 1.7) * 16;
@@ -1544,7 +2218,10 @@
     const { W, H } = L;
     const sx = pal.sunX * W + state.mouse.x * 6;
     const sy = pal.sunY * H;
+    const day = 1 - clamp(pal.night || 0, 0, 1) * 0.82;
+    const breath = 0.9 + 0.1 * Math.sin(state.t * 0.26);
     ctx.save();
+    ctx.globalAlpha = day;
     ctx.globalCompositeOperation = 'screen';
     for (let i = 0; i < 5; i++) {
       const angle = Math.PI * 0.62 + i * 0.115 + Math.sin(state.t * 0.1 + i) * 0.012;
@@ -1568,16 +2245,16 @@
     }
 
     const bloom = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(W, H) * 0.6);
-    bloom.addColorStop(0, rr(pal.ray, 0.1));
-    bloom.addColorStop(0.4, rr(pal.ray, 0.035));
+    bloom.addColorStop(0, rr(pal.ray, 0.1 * breath));
+    bloom.addColorStop(0.4, rr(pal.ray, 0.035 * breath));
     bloom.addColorStop(1, rr(pal.ray, 0));
     ctx.fillStyle = bloom;
     ctx.fillRect(0, 0, W, H);
 
     // warm light pooling on the path below the sun
     const pool = ctx.createRadialGradient(sx, H * 0.98, 0, sx, H * 0.98, Math.max(W, H) * 0.48);
-    pool.addColorStop(0, rr(pal.warm, 0.16));
-    pool.addColorStop(0.55, rr(pal.warm, 0.05));
+    pool.addColorStop(0, rr(pal.warm, 0.16 * breath));
+    pool.addColorStop(0.55, rr(pal.warm, 0.05 * breath));
     pool.addColorStop(1, rr(pal.warm, 0));
     ctx.fillStyle = pool;
     ctx.fillRect(0, H * 0.55, W, H * 0.45);
@@ -1635,6 +2312,7 @@
     const { W, H } = L;
 
     drawSky();
+    drawShootingStar();
     drawSea();
     drawHeadland();
     drawIslet();
@@ -1642,16 +2320,31 @@
     drawMeadow();
     drawStoneWall();
     drawPath();
+    drawTracks();
+    drawStops();
+    drawShells();
 
     if (window.PelicanRider) {
       window.PelicanRider.drawShadow(ctx, pal, L, state);
-      window.PelicanRider.draw(ctx, pal, L, state);
+      if (Math.abs(state.lean) > 0.0004) {
+        ctx.save();
+        ctx.translate(L.bikeX, L.groundY);
+        ctx.rotate(state.lean);
+        ctx.translate(-L.bikeX, -L.groundY);
+        window.PelicanRider.draw(ctx, pal, L, state);
+        ctx.restore();
+      } else {
+        window.PelicanRider.draw(ctx, pal, L, state);
+      }
     }
 
+    drawSparks();
     drawDust();
     drawForeground();
     drawPetals();
     drawMotes();
+    drawFireflies();
+    drawNightLife();
     drawLight();
     drawGrade();
 
@@ -1661,6 +2354,11 @@
     top.addColorStop(1, rr(pal.haze, 0));
     ctx.fillStyle = top;
     ctx.fillRect(0, 0, W, H * 0.16);
+
+    if (state.flash > 0.01) {
+      ctx.fillStyle = rr(pal.cream, state.flash * 0.15);
+      ctx.fillRect(0, 0, W, H);
+    }
 
     void state.H;
   }
@@ -1682,9 +2380,18 @@
 
     state.mouse.x += (state.mouse.tx - state.mouse.x) * Math.min(1, dt * 3.4);
     state.mouse.y += (state.mouse.ty - state.mouse.y) * Math.min(1, dt * 3.4);
+    state.steer += (state.steerT - state.steer) * Math.min(1, dt * 6);
+    state.lean = state.steer * 0.085 + Math.sin(state.t * 0.8) * 0.005;
 
     applyPalette(dt);
     updateDust(dt);
+    updateJourney(dt);
+    updateTracks(dt);
+    state.audioAcc += dt;
+    if (window.PelicanAudio && state.audioAcc >= 0.04) {
+      window.PelicanAudio.update(state.audioAcc, { speed: state.speed, playing: state.playing });
+      state.audioAcc = 0;
+    }
     render();
 
     requestAnimationFrame(frame);
@@ -1702,7 +2409,22 @@
   const moodBtns = Array.from(document.querySelectorAll('.mood'));
   const fsBtn = document.getElementById('fsBtn');
   const hint = document.getElementById('hint');
+  const hintText = document.getElementById('hintText');
   const mileageEl = document.getElementById('mileage');
+  const audioBtn = document.getElementById('audioBtn');
+  const journeyEl = document.getElementById('journey');
+  const shellCountEl = document.getElementById('shellCount');
+  const photoCountEl = document.getElementById('photoCount');
+  const photoBarEl = document.getElementById('photoBar');
+  const toastEl = document.getElementById('toast');
+
+  let toastTimer = 0;
+  let pulseTimer = 0;
+  let audioStartedAt = 0;
+
+  const activePointers = new Map();
+  let drag = null;
+  let pinch = null;
 
   function updatePlayUI() {
     playBtn.classList.toggle('is-paused', !state.playing);
@@ -1717,16 +2439,25 @@
     hideHint();
   }
 
+  function setSpeed(v) {
+    state.speed = clamp(v, 0, 2);
+    speedInput.value = state.speed.toFixed(2);
+    speedVal.textContent = state.speed.toFixed(1) + '×';
+  }
+
   function setMood(index) {
     state.mood = index;
     const m = MOODS[index];
     targetPal = palettes[index];
     moodLabel.textContent = m.name;
     clockLabel.textContent = m.clock;
+    document.body.classList.toggle('is-night', index === 3);
+    canvas.style.cursor = '';
     moodBtns.forEach((b, i) => {
       b.classList.toggle('is-active', i === index);
       b.setAttribute('aria-pressed', String(i === index));
     });
+    if (window.PelicanAudio) window.PelicanAudio.setMood(index);
     hideHint();
   }
 
@@ -1737,9 +2468,136 @@
     hint.classList.add('is-hidden');
   }
 
+  function showToast(text) {
+    if (!toastEl) return;
+    hideHint();
+    toastEl.textContent = text;
+    toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('is-on'), 2300);
+  }
+
+  function pulseJourney() {
+    if (!journeyEl) return;
+    journeyEl.classList.remove('is-pulse');
+    void journeyEl.offsetWidth;
+    journeyEl.classList.add('is-pulse');
+    clearTimeout(pulseTimer);
+    pulseTimer = setTimeout(() => journeyEl.classList.remove('is-pulse'), 560);
+  }
+
+  function updateHud() {
+    mileageEl.textContent = (state.distance * 0.000075).toFixed(2);
+    if (shellCountEl) shellCountEl.textContent = String(state.shellsFound);
+    if (photoCountEl) photoCountEl.textContent = String(state.photosTaken);
+    if (photoBarEl) {
+      const p = clamp(1 - (state.nextPhotoAt - state.distance) / state.photoInterval, 0, 1);
+      photoBarEl.style.transform = 'scaleX(' + p.toFixed(3) + ')';
+    }
+  }
+
+  function syncAudioUI() {
+    if (!audioBtn) return;
+    const a = window.PelicanAudio;
+    const ok = !!a && a.available;
+    const active = ok && a.started && !a.muted;
+    audioBtn.classList.toggle('is-muted', !active);
+    audioBtn.setAttribute('aria-pressed', String(active));
+    audioBtn.setAttribute('aria-label', !ok ? '环境声不可用' : active ? '关闭环境声' : '开启环境声');
+  }
+
+  function unlockAudio() {
+    const a = window.PelicanAudio;
+    if (!a || !a.available || a.started) return;
+    a.start();
+    if (a.started) audioStartedAt = performance.now();
+    syncAudioUI();
+  }
+
+  function pointerGuard(e) {
+    const t = e.target;
+    return !!(t && t.closest && t.closest('button, input, select, textarea, a, .dock, .brand, .status, .journey, .toast'));
+  }
+
+  function setupTouch() {
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.pointerType !== 'touch') return;
+        if (pointerGuard(e)) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) {
+          drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY };
+          pinch = null;
+          state.touch.active = true;
+          hideHint();
+        } else if (activePointers.size === 2) {
+          const ps = Array.from(activePointers.values());
+          pinch = { ax: (ps[0].x + ps[1].x) / 2, speed: state.speed };
+          drag = null;
+          state.steerT = 0;
+        }
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType !== 'touch') return;
+        const p = activePointers.get(e.pointerId);
+        if (!p) return;
+        p.x = e.clientX;
+        p.y = e.clientY;
+        if (pinch && activePointers.size >= 2) {
+          const ps = Array.from(activePointers.values());
+          const ax = (ps[0].x + ps[1].x) / 2;
+          setSpeed(pinch.speed + (ax - pinch.ax) / 130);
+        } else if (drag && e.pointerId === drag.id) {
+          const nx = clamp((e.clientX - drag.sx) / (state.W * 0.4), -1, 1);
+          const ny = clamp((e.clientY - drag.sy) / (state.H * 0.4), -1, 1);
+          state.mouse.tx = nx;
+          state.mouse.ty = ny;
+          state.steerT = nx * 0.9;
+        }
+      },
+      { passive: true }
+    );
+
+    const end = (e) => {
+      if (e.pointerType !== 'touch') return;
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) {
+        drag = null;
+        pinch = null;
+        state.touch.active = false;
+        state.steerT = 0;
+      } else if (activePointers.size === 1) {
+        const entry = Array.from(activePointers.entries())[0];
+        pinch = null;
+        drag = { id: entry[0], sx: entry[1].x, sy: entry[1].y };
+      }
+    };
+    window.addEventListener('pointerup', end, { passive: true });
+    window.addEventListener('pointercancel', end, { passive: true });
+
+    window.addEventListener(
+      'touchmove',
+      (e) => {
+        if (e.target === canvas && e.cancelable) e.preventDefault();
+      },
+      { passive: false }
+    );
+    document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  }
+
   function setupUI() {
     updatePlayUI();
     speedVal.textContent = state.speed.toFixed(1) + '×';
+    updateHud();
+    syncAudioUI();
+    setupTouch();
 
     playBtn.addEventListener('click', () => setPlaying(!state.playing));
 
@@ -1752,6 +2610,30 @@
     moodBtns.forEach((btn) => {
       btn.addEventListener('click', () => setMood(parseInt(btn.dataset.mood, 10)));
     });
+
+    if (audioBtn) {
+      audioBtn.addEventListener('click', () => {
+        const a = window.PelicanAudio;
+        if (!a || !a.available) {
+          showToast('此设备暂不支持环境声');
+          return;
+        }
+        if (!a.started) {
+          a.start();
+          a.setMuted(false);
+          audioStartedAt = performance.now();
+        } else if (performance.now() - audioStartedAt > 600) {
+          a.toggle();
+        }
+        syncAudioUI();
+        hideHint();
+      });
+    }
+    if (window.PelicanAudio && window.PelicanAudio.onChange) {
+      window.PelicanAudio.onChange(syncAudioUI);
+    }
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio);
 
     fsBtn.addEventListener('click', async () => {
       try {
@@ -1778,6 +2660,7 @@
     });
 
     window.addEventListener('pointerleave', () => {
+      if (state.touch.active) return;
       state.mouse.tx = 0;
       state.mouse.ty = 0;
     });
@@ -1785,23 +2668,48 @@
     window.addEventListener('keydown', (e) => {
       const t = e.target;
       const interactive = t && t.closest && t.closest('button, a, input, select, textarea, [role="button"], [contenteditable="true"]');
-      if (e.code === 'Space' && !interactive) {
+      if (interactive) return;
+      if (e.code === 'Space') {
         e.preventDefault();
         setPlaying(!state.playing);
+      } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        e.preventDefault();
+        const dir = e.code === 'ArrowLeft' ? -1 : 1;
+        state.steerT = dir * 0.85;
+        state.mouse.tx = dir * 0.85;
+        hideHint();
+      } else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+        e.preventDefault();
+        setSpeed(state.speed + (e.code === 'ArrowUp' ? 0.1 : -0.1));
+        hideHint();
+      } else if (e.code === 'KeyM') {
+        const a = window.PelicanAudio;
+        if (a && a.available) {
+          if (!a.started) {
+            a.start();
+            a.setMuted(false);
+            audioStartedAt = performance.now();
+          } else {
+            a.toggle();
+          }
+          syncAudioUI();
+        }
       }
     });
 
-    if (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
-      const hintText = document.getElementById('hintText');
-      if (hintText) hintText.textContent = '拖动画面 · 感受分层视差';
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        state.steerT = 0;
+        state.mouse.tx = 0;
+      }
+    });
+
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      if (hintText) hintText.textContent = '拖动转向 · 双指调速';
     }
 
     setTimeout(hideHint, 9000);
-
-    setInterval(() => {
-      const km = (state.distance * 0.000075).toFixed(2);
-      mileageEl.textContent = km;
-    }, 240);
+    setInterval(updateHud, 200);
   }
 
   function init() {
@@ -1813,8 +2721,44 @@
       setPlaying(false);
     }
     window.addEventListener('resize', resize);
+
+    function nightTargetAt(x, y) {
+      const lh = nightHits.lighthouse;
+      if (lh && Math.hypot(x - lh.x, y - lh.y) <= lh.r) return { type: 'lighthouse' };
+      for (let i = 0; i < nightHits.lanterns.length; i += 1) {
+        const l = nightHits.lanterns[i];
+        if (Math.hypot(x - l.x, y - l.y) <= l.r) return { type: 'lantern', index: l.index };
+      }
+      return null;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if ((pal.night || 0) < 0.5) return;
+      const hit = nightTargetAt(e.clientX, e.clientY);
+      if (!hit) return;
+      if (hit.type === 'lighthouse') {
+        state.lighthouseFlash = state.t;
+        showToast('灯塔回应了你的注视');
+      } else {
+        lanternWishes[hit.index] = state.t;
+        showToast('灯笼带着愿望升空');
+      }
+    }, { passive: true });
+
+    let nightHover = false;
+    canvas.addEventListener('pointermove', (e) => {
+      const hit = (pal.night || 0) >= 0.5 ? nightTargetAt(e.clientX, e.clientY) : null;
+      const on = !!hit;
+      if (on !== nightHover) {
+        nightHover = on;
+        canvas.style.cursor = on ? 'pointer' : '';
+      }
+    }, { passive: true });
+
     requestAnimationFrame(frame);
   }
+
+  window.__pelican = { state, L, quality: QUALITY, setMood, setSpeed, setPlaying, canvas, nightHits, lanternWishes };
 
   init();
 })();

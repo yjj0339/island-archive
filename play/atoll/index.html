@@ -327,11 +327,81 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
   *{scroll-behavior:auto}
 }
 
+/* ---------------- night lagoon ---------------- */
+body.is-night{
+  --paper:#081422;
+  --ink:#eef3fb;
+  --ink-2:#c6d2e2;
+  --muted:#93a5bb;
+  --line:rgba(255,255,255,.14);
+  --glass-hi:rgba(255,255,255,.70);
+  --glass-lo:rgba(255,255,255,.42);
+  background:
+    radial-gradient(1200px 800px at 18% 8%, #13243a 0%, rgba(19,36,58,0) 60%),
+    radial-gradient(1000px 900px at 92% 92%, #0a1828 0%, rgba(10,24,40,0) 64%),
+    #07111f;
+}
+body.is-night .hero::before{
+  background:radial-gradient(120% 118% at 20% 26%,rgba(8,18,32,.94) 0%,rgba(8,18,32,.58) 48%,rgba(8,18,32,0) 78%);
+}
+body.is-night #scene{background:#081422}
+body.is-night #stage::after{
+  opacity:.72;
+  mix-blend-mode:normal;
+  background:
+    radial-gradient(140% 110% at 50% 45%, rgba(20,44,76,0) 48%, rgba(0,0,0,.42) 100%),
+    linear-gradient(180deg, rgba(120,180,255,.06), rgba(0,0,0,.10));
+}
+body.is-night .panel,
+body.is-night .status,
+body.is-night .toast,
+body.is-night .fallback{
+  --ink:#241f1d;
+  --ink-2:#4e4841;
+  --muted:#6f6a63;
+  --line:rgba(36,31,29,.13);
+}
+body.is-night .hint{
+  --ink:#e8effa;
+  --ink-2:#c6d3e6;
+  --muted:#93a7c2;
+  background:linear-gradient(150deg,rgba(11,23,39,.78),rgba(11,23,39,.52));
+  border:1px solid rgba(150,195,255,.16);
+  box-shadow:0 12px 34px rgba(0,0,0,.28);
+}
+body.is-night .status{
+  background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.40));
+  border-color:rgba(180,210,255,.34);
+}
+body.is-night .hero .eyebrow{color:#9fb3cc}
+body.is-night .hero .lede{color:#c9d6e8}
+body.is-night .hero .slash{color:#7fd8de}
+body.is-night .hero .dot{color:#7fd8de}
+body.is-night .hint-label i{background:#7fd8de}
+body.is-night .chip{background:rgba(255,255,255,.42);border-color:rgba(255,255,255,.62)}
+body.is-night .chip.is-on{background:#12a2a6;color:#fff;border-color:#12a2a6}
+
+/* ---------------- night rain ---------------- */
+#nightRain{
+  position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;
+  opacity:0;transition:opacity .9s ease;
+  background:linear-gradient(180deg,rgba(9,22,38,.16),rgba(4,11,21,.3));
+}
+body.is-rain #nightRain{opacity:1}
+#rainFlash{
+  position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;
+  background:radial-gradient(120% 90% at 62% 24%,rgba(210,230,255,.72),rgba(160,200,255,.22) 45%,transparent 72%);
+  transition:opacity .14s ease;
+}
+body.is-rain.is-flash #rainFlash{opacity:.42}
+
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="scene" aria-label="环礁果冻：马尔代夫青绿色果冻泻湖实时场景"></canvas>
+  <canvas id="nightRain" aria-hidden="true"></canvas>
+  <div id="rainFlash" aria-hidden="true"></div>
 
   <header class="hero">
     <div class="eyebrow"><span class="rule"></span>材质研究 · Material Study</div>
@@ -388,6 +458,8 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
     <div class="chips">
       <button class="chip" data-act="reset" id="btnReset">重置</button><span class="dot"></span>
       <button class="chip" data-act="pause" id="btnPause">暂停</button><span class="dot"></span>
+      <button class="chip" data-act="night" id="btnNight" aria-pressed="false">夜景</button><span class="dot"></span>
+      <button class="chip" data-act="rain" id="btnRain" aria-pressed="false">夜雨</button><span class="dot"></span>
       <button class="chip" data-act="view" id="btnView">重置视角</button>
     </div>
   </aside>
@@ -3079,6 +3151,8 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
   const { M4, CONFIG: CFG, terrain: T } = AJ;
 
   const PAPER = [0.925, 0.913, 0.89];
+  const NIGHT_PAPER = [0.038, 0.058, 0.098];
+  const MOON_COL = [0.6, 0.72, 0.94];
   const SUN_DIR = (() => {
     const v = [0.48, 0.82, 0.32];
     const l = Math.hypot(v[0], v[1], v[2]);
@@ -3132,25 +3206,35 @@ fn fbm2(p: vec2<f32>) -> f32 {
   return s;
 }
 fn skyCol(dir: vec3<f32>) -> vec3<f32> {
+  let night = G.paper.w;
   let h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-  var c = mix(vec3<f32>(0.30, 0.47, 0.48), vec3<f32>(0.95, 0.94, 0.90), smoothstep(0.30, 0.96, h));
+  let dayC = mix(vec3<f32>(0.30, 0.47, 0.48), vec3<f32>(0.95, 0.94, 0.90), smoothstep(0.30, 0.96, h));
+  let nightC = mix(vec3<f32>(0.030, 0.065, 0.115), vec3<f32>(0.105, 0.155, 0.255), smoothstep(0.28, 0.96, h));
+  var c = mix(dayC, nightC, night);
   c = mix(c, G.paper.xyz, 0.18);
+  // moon disc + halo in reflections, so the lagoon keeps a light source at night
+  let moonDir = normalize(vec3<f32>(-0.42, 0.55, -0.72));
+  let md = max(dot(normalize(dir), moonDir), 0.0);
+  c = c + vec3<f32>(0.62, 0.72, 0.95) * pow(md, 110.0) * night * 1.3;
   return c;
 }
 fn shade(base: vec3<f32>, n: vec3<f32>, wp: vec3<f32>, rough: f32) -> vec3<f32> {
+  let night = G.paper.w;
   let L = normalize(G.sunDir.xyz);
   let V = normalize(G.camPos.xyz - wp);
   let H = normalize(L + V);
   let ndl = max(dot(n, L), 0.0);
-  let sky = mix(vec3<f32>(0.33, 0.37, 0.36), vec3<f32>(0.90, 0.905, 0.875), n.y * 0.5 + 0.5);
-  var col = base * (sky * 0.70 + G.sunCol.xyz * ndl * 0.80);
+  let skyDay = mix(vec3<f32>(0.33, 0.37, 0.36), vec3<f32>(0.90, 0.905, 0.875), n.y * 0.5 + 0.5);
+  let skyNight = mix(vec3<f32>(0.045, 0.065, 0.100), vec3<f32>(0.130, 0.180, 0.280), n.y * 0.5 + 0.5);
+  let sky = mix(skyDay, skyNight, night);
+  var col = base * (sky * mix(0.70, 0.46, night) + G.sunCol.xyz * ndl * mix(0.80, 0.62, night));
   // warm paper bounce on downward faces (keeps shadowed thatch from going grey)
   let bounce = max(0.0, -n.y);
-  col = col + base * vec3<f32>(0.30, 0.22, 0.15) * bounce * 0.38;
+  col = col + base * vec3<f32>(0.30, 0.22, 0.15) * bounce * mix(0.38, 0.10, night);
   let spec = pow(max(dot(n, H), 0.0), mix(44.0, 10.0, rough)) * (1.0 - rough) * 0.40;
   col = col + G.sunCol.xyz * spec;
   let fres = pow(1.0 - max(dot(n, V), 0.0), 3.0);
-  col = col + G.flavor.xyz * fres * 0.055;
+  col = col + G.flavor.xyz * fres * 0.055 * (1.0 - night * 0.45);
   return col;
 }
 `;
@@ -3282,12 +3366,15 @@ fn strataColor(p: vec3<f32>) -> vec3<f32> {
     base = base * (0.93 + 0.10 * noise2(in.wpos.xz * 26.0));
   }
   let L = normalize(G.sunDir.xyz);
+  let night = G.paper.w;
   let ndl = max(dot(n, L), 0.0);
   let V = normalize(G.camPos.xyz - in.wpos);
   let H = normalize(L + V);
   var col = shade(base, n, in.wpos, rough);
   if (mat > 4.5 && mat < 5.5) { col = col * 2.0 + vec3<f32>(0.10, 0.135, 0.135); }
-  if (mat > 11.5 && mat < 12.5) { col = col * vec3<f32>(1.50, 1.40, 1.22) + G.paper.xyz * 0.055; }
+  if (mat > 11.5 && mat < 12.5) {
+    col = col * mix(vec3<f32>(1.50, 1.40, 1.22), vec3<f32>(3.4, 2.35, 1.20), night) + G.paper.xyz * mix(0.055, 0.02, night);
+  }
   if (mat > 29.5 && mat < 31.5) {
     col = col * 1.22 + G.paper.xyz * 0.02;
     let sheen = pow(max(dot(n, H), 0.0), 42.0) * 0.34;
@@ -3380,27 +3467,38 @@ struct VOut {
   let V = normalize(G.camPos.xyz - in.wpos);
   let L = normalize(G.sunDir.xyz);
 
-  // chromatic refraction of the submerged scene
+  // layered refraction: broad ripple lens + fine chop, both amplified by depth
   let screenUv = in.clip.xy / G.misc.xy;
-  let amp = 0.009 + 0.020 * clamp(depth, 0.0, 0.62);
-  let off = n.xz * amp;
-  let uvR = clamp(screenUv + off * 1.07, vec2<f32>(0.002), vec2<f32>(0.998));
+  let amp = 0.008 + 0.026 * clamp(depth, 0.0, 0.62);
+  let fine = vec2<f32>(
+    noise2(p * 62.0 + vec2<f32>(t * 0.55, 0.0)) - 0.5,
+    noise2(p * 71.0 - vec2<f32>(0.0, t * 0.48)) - 0.5
+  );
+  let off = (n.xz * 1.15 + fine * 0.22) * amp;
+  let uvR = clamp(screenUv + off * 1.09, vec2<f32>(0.002), vec2<f32>(0.998));
   let uvG = clamp(screenUv + off, vec2<f32>(0.002), vec2<f32>(0.998));
-  let uvB = clamp(screenUv + off * 0.93, vec2<f32>(0.002), vec2<f32>(0.998));
+  let uvB = clamp(screenUv + off * 0.9, vec2<f32>(0.002), vec2<f32>(0.998));
   let scene = vec3<f32>(
     textureSample(sceneTex, samp, uvR).r,
     textureSample(sceneTex, samp, uvG).g,
     textureSample(sceneTex, samp, uvB).b
   );
 
-  // Beer-Lambert absorption + volumetric deep scatter
-  let path = depth * 2.0 / max(0.28, V.y);
+  // physically-flavoured thickness: sloped wave faces stretch the light path
+  let slope = length(grad) * 26.0;
+  let path = depth * (1.55 + 0.9 * slope) / max(0.3, V.y);
   let trans = exp(-G.absorb.xyz * path);
-  var col = scene * trans + G.flavor.xyz * (1.0 - trans) * 0.68;
-  let deep = smoothstep(0.60, 1.02, depth);
-  col = mix(col, G.flavor.xyz * 0.24 + vec3<f32>(0.012, 0.048, 0.060), deep * 0.66);
+  // single + multiple scattering keep the deep water luminous instead of black
+  let scat1 = 1.0 - exp(-G.absorb.xyz * path * 0.52);
+  let scat2 = 1.0 - exp(-G.absorb.xyz * path * 0.14);
+  var col = scene * trans + G.flavor.xyz * (scat1 * 0.5 + scat2 * 0.3);
+  let deep = smoothstep(0.55, 1.0, depth);
+  col = mix(col, G.flavor.xyz * 0.2 + vec3<f32>(0.008, 0.04, 0.058), deep * 0.62);
   // keep a candy-teal body even where the sand bed is bright
-  col = mix(col, G.flavor.xyz * 0.46 + vec3<f32>(0.02, 0.06, 0.07), 0.16 + 0.16 * smoothstep(0.0, 0.28, depth));
+  col = mix(col, G.flavor.xyz * 0.42 + vec3<f32>(0.02, 0.07, 0.08), 0.14 + 0.2 * smoothstep(0.0, 0.3, depth));
+  // luminous meniscus right at the waterline
+  let meniscus = (1.0 - smoothstep(0.0, 0.018, depth)) * (0.5 + 0.5 * sin(t * 2.0 + p.x * 10.0));
+  col = col + G.flavor.xyz * meniscus * 0.16;
 
   // caustic sparkle riding the surface
   let caus = caustic(p * 2.6 + vec2<f32>(0.0, t * 0.14), t * 0.45);
@@ -3846,6 +3944,9 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       this.flCur = fl0.tint.slice();
       this.flAbs = fl0.absorb.slice();
       this.flJelly = fl0.jelly.slice();
+      this.night = 0;
+      this.nightTarget = 0;
+      this.paperCur = PAPER.slice();
       this.shakeAmp = 0;
       this.planeData = new Float32Array(24);
       this.fishInst = new Float32Array(42 * 8);
@@ -4203,6 +4304,14 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       this.view = M4.lookAt(eye, [c.tx, c.ty, c.tz], [0, 1, 0]);
     }
 
+    setNight(on) {
+      this.nightTarget = on ? 1 : 0;
+    }
+
+    tickNight(dt) {
+      this.night += (this.nightTarget - this.night) * Math.min(1, dt * 1.9);
+    }
+
     tickFlavor(dt) {
       const fl = CFG.flavors[this.world.flavor];
       const k = Math.min(1, dt * 6.0);
@@ -4221,8 +4330,14 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       const vp = M4.mul(proj, this.view);
       g.set(vp, 0);
       g[16] = this.eye[0]; g[17] = this.eye[1]; g[18] = this.eye[2]; g[19] = 1;
+      const night = this.night;
+      const pc = this.paperCur;
+      for (let i = 0; i < 3; i++) pc[i] = PAPER[i] + (NIGHT_PAPER[i] - PAPER[i]) * night;
       g[20] = SUN_DIR[0]; g[21] = SUN_DIR[1]; g[22] = SUN_DIR[2]; g[23] = w.time;
-      g[24] = SUN_COL[0]; g[25] = SUN_COL[1]; g[26] = SUN_COL[2]; g[27] = 1;
+      g[24] = SUN_COL[0] + (MOON_COL[0] - SUN_COL[0]) * night;
+      g[25] = SUN_COL[1] + (MOON_COL[1] - SUN_COL[1]) * night;
+      g[26] = SUN_COL[2] + (MOON_COL[2] - SUN_COL[2]) * night;
+      g[27] = 1;
       g[28] = w.level; g[29] = w.time; g[30] = w.hardness; g[31] = w.damping;
       g[32] = this.flCur[0]; g[33] = this.flCur[1]; g[34] = this.flCur[2]; g[35] = w.flavor;
       g[36] = this.flAbs[0]; g[37] = this.flAbs[1]; g[38] = this.flAbs[2]; g[39] = 1;
@@ -4233,7 +4348,7 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       const tilt = M4.mul(rot, pivI);
       g.set(tilt, 40);
       g[56] = this.width; g[57] = this.height; g[58] = w.time; g[59] = w.paused ? 1 : 0;
-      g[60] = PAPER[0]; g[61] = PAPER[1]; g[62] = PAPER[2]; g[63] = 1;
+      g[60] = pc[0]; g[61] = pc[1]; g[62] = pc[2]; g[63] = night;
       g[64] = this.flJelly[0]; g[65] = this.flJelly[1]; g[66] = this.flJelly[2]; g[67] = 1;
       this.device.queue.writeBuffer(this.globalsBuf, 0, g);
       this.lastVP = vp;
@@ -4358,6 +4473,7 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       this.resize(false);
       this.updateCamera(dt);
       this.tickFlavor(dt);
+      this.tickNight(dt);
       this.updateGlobals();
       this.updatePlaneUniform();
       this.updateWaterMesh();
@@ -4367,7 +4483,7 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       const pass1 = encoder.beginRenderPass({
         colorAttachments: [{
           view: this.sceneView,
-          clearValue: { r: PAPER[0], g: PAPER[1], b: PAPER[2], a: 1 },
+          clearValue: { r: this.paperCur[0], g: this.paperCur[1], b: this.paperCur[2], a: 1 },
           loadOp: "clear",
           storeOp: "store",
         }],
@@ -4417,7 +4533,7 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       const pass2 = encoder.beginRenderPass({
         colorAttachments: [{
           view: swap,
-          clearValue: { r: PAPER[0], g: PAPER[1], b: PAPER[2], a: 1 },
+          clearValue: { r: this.paperCur[0], g: this.paperCur[1], b: this.paperCur[2], a: 1 },
           loadOp: "clear",
           storeOp: "store",
         }],
@@ -4560,6 +4676,8 @@ struct VOut { @builtin(position) pos : vec4<f32> };
     tiltZ: 0,
     lastThrowVX: 0,
     lastThrowVZ: 0,
+    night: false,
+    rain: false,
     hoverT: 0,
     hoverRing: null,
     lastLand: 0,
@@ -4956,6 +5074,8 @@ struct VOut { @builtin(position) pos : vec4<f32> };
 
     byId("btnReset").addEventListener("click", () => resetAll());
     byId("btnPause").addEventListener("click", () => togglePause());
+    byId("btnNight").addEventListener("click", () => toggleNight());
+    byId("btnRain").addEventListener("click", () => setRain(!state.rain));
     byId("btnView").addEventListener("click", () => resetView(false));
     const drawerBtn = byId("drawerToggle");
     let dragY = null, dragStart = 0, dragMoved = false;
@@ -5051,6 +5171,118 @@ struct VOut { @builtin(position) pos : vec4<f32> };
     resetView(true);
     if (state.world.paused) togglePause();
     toast("场景已重置");
+  }
+
+  function toggleNight(silent) {
+    state.night = !state.night;
+    document.body.classList.toggle("is-night", state.night);
+    const btn = byId("btnNight");
+    btn.classList.toggle("is-on", state.night);
+    btn.setAttribute("aria-pressed", String(state.night));
+    if (state.renderer && state.renderer.setNight) state.renderer.setNight(state.night);
+    if (!state.night && state.rain) setRain(false, true);
+    if (silent) return;
+    toast(state.night ? "入夜 · 月光泻湖" : "回到白昼");
+  }
+
+  /* ---------------- night rain ---------------- */
+  var rainCanvas = null;
+  var rainCtx = null;
+  var rainDrops = [];
+  var rainRaf = 0;
+  var rainLast = 0;
+  var rainFlashTimer = 0;
+  var rainNextFlash = 9;
+  var rainListening = false;
+  var rainReduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  function rainResize() {
+    rainCanvas = rainCanvas || byId("nightRain");
+    if (!rainCanvas) return;
+    var w = Math.max(1, Math.round(window.innerWidth * 0.6));
+    var h = Math.max(1, Math.round(window.innerHeight * 0.6));
+    if (rainCanvas.width !== w || rainCanvas.height !== h) {
+      rainCanvas.width = w;
+      rainCanvas.height = h;
+    }
+    rainCtx = rainCanvas.getContext("2d");
+    var count = rainReduce ? 40 : (window.innerWidth < 700 ? 55 : 95);
+    rainDrops = [];
+    for (var i = 0; i < count; i += 1) {
+      rainDrops.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        len: 8 + Math.random() * 16,
+        spd: 420 + Math.random() * 380,
+        drift: 0.16 + Math.random() * 0.1
+      });
+    }
+  }
+
+  function rainFrame(now) {
+    if (!state.rain) return;
+    rainRaf = window.requestAnimationFrame(rainFrame);
+    if (!rainCtx) rainResize();
+    if (now - rainLast < 30) return;
+    var dt = Math.min(0.05, (now - rainLast) / 1000 || 0.016);
+    rainLast = now;
+    if (document.hidden) return;
+    var w = rainCanvas.width;
+    var h = rainCanvas.height;
+    rainCtx.clearRect(0, 0, w, h);
+    rainCtx.strokeStyle = "rgba(198,224,255,0.46)";
+    rainCtx.lineWidth = 1;
+    for (var i = 0; i < rainDrops.length; i += 1) {
+      var d = rainDrops[i];
+      d.y += d.spd * dt;
+      d.x += d.spd * dt * d.drift;
+      if (d.y > h + 20) { d.y = -20; d.x = Math.random() * w; }
+      if (d.x > w + 12) d.x = -12;
+      rainCtx.beginPath();
+      rainCtx.moveTo(d.x, d.y);
+      rainCtx.lineTo(d.x - d.len * 0.32, d.y + d.len);
+      rainCtx.stroke();
+    }
+    if (!rainReduce) {
+      rainNextFlash -= dt;
+      if (rainNextFlash <= 0) {
+        rainNextFlash = 9 + Math.random() * 6;
+        document.body.classList.add("is-flash");
+        window.clearTimeout(rainFlashTimer);
+        rainFlashTimer = window.setTimeout(function () { document.body.classList.remove("is-flash"); }, 150);
+      }
+    }
+  }
+
+  function startRain() {
+    rainResize();
+    if (!rainListening) {
+      window.addEventListener("resize", rainResize);
+      rainListening = true;
+    }
+    rainLast = performance.now();
+    if (!rainRaf) rainRaf = window.requestAnimationFrame(rainFrame);
+  }
+
+  function stopRain() {
+    if (rainRaf) window.cancelAnimationFrame(rainRaf);
+    rainRaf = 0;
+    document.body.classList.remove("is-flash");
+    if (rainCtx && rainCanvas) rainCtx.clearRect(0, 0, rainCanvas.width, rainCanvas.height);
+  }
+
+  function setRain(on, silent) {
+    on = !!on;
+    if (on && !state.night) toggleNight(true);
+    state.rain = on;
+    document.body.classList.toggle("is-rain", on);
+    var btn = byId("btnRain");
+    if (btn) {
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-pressed", String(on));
+    }
+    if (on) startRain(); else stopRain();
+    if (!silent) toast(on ? "夜雨落下 · 月光被打湿" : "雨停了 · 回到月夜");
   }
 
   function togglePause() {
@@ -5497,6 +5729,16 @@ struct VOut { @builtin(position) pos : vec4<f32> };
   aj.spawnRing = function (x, z) { return state.world ? state.world.rings.spawn(x, z) : null; };
   aj.pressPlane = function () { return state.world ? state.world.plane.dispatch() : null; };
   aj.setFlavor = applyFlavor;
+  aj.setNight = function (on) {
+    const want = !!on;
+    if (want !== state.night) toggleNight();
+    return state.night;
+  };
+  aj.setRain = function (on) {
+    const want = !!on;
+    if (want !== state.rain) setRain(want);
+    return state.rain;
+  };
   aj.setCamera = function (o) {
     const r = state.renderer;
     if (!r) return;
