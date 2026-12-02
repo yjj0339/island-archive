@@ -129,6 +129,7 @@
       <a href="#film">The film</a>
       <a href="#pool">The toys</a>
       <a href="#letter">Our letter</a>
+      <a href="../coastal/index.html">Playground</a>
     </nav>
     <div class="nav-actions">
       <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to dark mode">
@@ -298,14 +299,62 @@
         <div class="pool-canvas-shell" id="pool-shell">
           <div class="pool-canvas-wrap" id="pool-canvas-wrap">
             <canvas id="pool-canvas" aria-label="Interactive 3D pool with six Pool Pals dog toys. Drag to orbit and click a toy to select it."></canvas>
+            <div class="lv-overlay" id="lv-select" hidden>
+              <div class="lv-panel">
+                <a class="lv-back" href="../coastal/index.html">← 海岸游乐场</a>
+                <p class="lv-kicker">POOL HOOPS · RUN SELECT</p>
+                <h3 class="lv-title">选一个泳池</h3>
+                <div class="lv-cards" id="lv-cards"></div>
+                <div class="lv-actions">
+                  <button class="lv-btn" type="button" id="lv-start">开始这一局</button>
+                </div>
+                <p class="lv-note" id="lv-note">完成目标分数，解锁下一座泳池。</p>
+              </div>
+            </div>
+            <div class="lv-overlay" id="lv-result" hidden>
+              <div class="lv-panel">
+                <a class="lv-back" href="../coastal/index.html">← 海岸游乐场</a>
+                <p class="lv-kicker" id="lv-result-kicker">SUNSET POOL · COMPLETE</p>
+                <h3 class="lv-title" id="lv-result-title">这一局，漂亮。</h3>
+                <div class="lv-result-row">
+                  <b class="lv-result-score" id="lv-result-score">0</b>
+                  <div>
+                    <p class="lv-stars" id="lv-result-stars">★☆☆</p>
+                    <p class="lv-note" id="lv-result-note">BEST 0</p>
+                  </div>
+                </div>
+                <div class="lv-actions">
+                  <button class="lv-btn is-ghost" type="button" id="lv-result-retry">再来一次</button>
+                  <button class="lv-btn is-ghost" type="button" id="lv-result-select">选择泳池</button>
+                  <button class="lv-btn" type="button" id="lv-result-next">下一座泳池</button>
+                </div>
+              </div>
+            </div>
             <div class="pool-hud">
               <span class="pool-live"><i></i> LIVE POOL</span>
               <span class="pool-hint" id="pool-hint">DRAG TO ORBIT · CLICK A TOY · TAP WATER TO TOSS</span>
               <div class="pool-tools">
+                <button id="pool-game" type="button">PLAY HOOPS</button>
                 <button id="orbit-toggle" type="button" aria-pressed="true">AUTO-SPIN ON</button>
                 <button id="throw-ball" type="button">TOSS A BALL</button>
                 <button id="pool-reset" type="button">RESET VIEW</button>
               </div>
+            </div>
+            <div class="pool-game-hud" id="pool-game-hud" hidden>
+              <div class="pg-stat"><span>SCORE</span><b id="pg-score">0</b></div>
+              <div class="pg-stat"><span>TIME</span><b id="pg-time">60</b></div>
+              <div class="pg-stat"><span>BEST</span><b id="pg-best">0</b></div>
+              <span class="pg-round" id="pg-round">ROUND 01</span>
+              <button class="pg-exit" id="pg-exit" type="button">END</button>
+            </div>
+            <div class="pg-banner" id="pg-banner" aria-live="polite"></div>
+            <div class="pg-joystick" id="pg-joystick" aria-label="拖动操控玩具"><span class="pg-knob" id="pg-knob"></span></div>
+            <button class="pg-shoot" id="pg-shoot" type="button">SHOOT</button>
+            <div class="pg-result" id="pg-result" hidden>
+              <p class="pg-result-kicker" id="pg-result-kicker">ROUND 01 · COMPLETE</p>
+              <b class="pg-result-score" id="pg-result-score">0</b>
+              <p class="pg-result-note" id="pg-result-note">BEST 0</p>
+              <button type="button" id="pg-again">NEXT ROUND</button>
             </div>
             <div class="pool-loading" id="pool-loading">FILLING THE POOL…</div>
             <div class="pool-sticker" aria-hidden="true">100%<br />FLOATY</div>
@@ -563,6 +612,7 @@
   </dialog>
   <script src="assets/js/three.min.js"></script>
   <script src="assets/js/pool.js"></script>
+  <script src="../coastal/shared/playground.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>

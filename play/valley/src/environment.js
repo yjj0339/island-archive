@@ -72,6 +72,9 @@ const STRUCTURES = [
   { x1: -112, x2: -28, z1: -86, z2: -30 },
   { x1: 42, x2: 82, z1: -80, z2: -23 },
   { x1: 34, x2: 88, z1: 48, z2: 124 },
+  // mine headframe + rails, and the roadside memorial
+  { x1: -74, x2: -42, z1: 54, z2: 92 },
+  { x1: -47, x2: -29, z1: 43, z2: 61 },
 ];
 
 function distToSegment(px, pz, ax, az, bx, bz) {

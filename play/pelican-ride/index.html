@@ -11,6 +11,12 @@
 <body>
   <canvas id="scene" role="img" aria-label="一只鹈鹕沿着海边小路慢慢骑行，海浪、草坡与野花在分层视差中缓缓移动。"></canvas>
 
+  <div class="beam-layer" id="beamLayer" aria-hidden="true">
+    <div class="beam-pool" id="beamPool"></div>
+    <div class="beam-cone" id="beamCone"></div>
+    <div class="beam-core" id="beamCore"></div>
+  </div>
+
   <div class="ui">
     <header class="topbar">
       <div class="top-left">
@@ -76,7 +82,51 @@
 
     <p class="night-note" id="nightNote">灯塔亮起 · 轻点灯塔或灯笼</p>
 
+    <button class="fx-btn" id="fxBtn" type="button" aria-label="关闭灯塔光效" aria-pressed="true">
+      <span class="fx-dot" aria-hidden="true"></span>
+      <span>光效</span>
+    </button>
+
     <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+
+    <div class="mission glass" id="mission" aria-live="polite">
+      <span class="mission-kicker" id="missionKicker">RUN 01 · MORNING COAST</span>
+      <span class="mission-main" id="missionMain">0.00 / 0.68 km</span>
+      <span class="mission-sub" id="missionSub">SHELLS 0 / 5</span>
+      <div class="mission-meter" aria-hidden="true"><i id="missionBar"></i></div>
+    </div>
+
+    <div class="lv-overlay" id="lv-select" hidden>
+      <div class="lv-panel">
+        <a class="lv-back" href="../coastal/index.html">← 海岸游乐场</a>
+        <p class="lv-kicker">PELICAN RIDE · RUN SELECT</p>
+        <h2 class="lv-title">选一段海岸</h2>
+        <div class="lv-cards" id="lv-cards"></div>
+        <div class="lv-actions">
+          <button class="lv-btn" type="button" id="lv-start">沿海出发</button>
+        </div>
+        <p class="lv-note" id="lv-note">在晨雾海岸捡够贝壳，解锁暮色长堤。</p>
+      </div>
+    </div>
+    <div class="lv-overlay" id="lv-result" hidden>
+      <div class="lv-panel">
+        <a class="lv-back" href="../coastal/index.html">← 海岸游乐场</a>
+        <p class="lv-kicker" id="lv-result-kicker">MORNING COAST · ARRIVED</p>
+        <h2 class="lv-title" id="lv-result-title">这一段，骑完了。</h2>
+        <div class="lv-result-row">
+          <b class="lv-result-score" id="lv-result-score">0</b>
+          <div>
+            <p class="lv-stars" id="lv-result-stars">★☆☆</p>
+            <p class="lv-note" id="lv-result-note">BEST 0</p>
+          </div>
+        </div>
+        <div class="lv-actions">
+          <button class="lv-btn is-ghost" type="button" id="lv-result-retry">再骑一次</button>
+          <button class="lv-btn is-ghost" type="button" id="lv-result-select">选择海岸</button>
+          <button class="lv-btn" type="button" id="lv-result-next">下一段海岸</button>
+        </div>
+      </div>
+    </div>
 
     <footer class="dock-wrap">
       <div class="dock glass" role="group" aria-label="场景控制">
@@ -148,6 +198,7 @@
 
   <script src="audio.js"></script>
   <script src="rider.js"></script>
+  <script src="../coastal/shared/playground.js"></script>
   <script src="scene.js"></script>
 </body>
 </html>

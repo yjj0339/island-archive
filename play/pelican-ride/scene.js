@@ -8,6 +8,42 @@
   const nightHits = { lighthouse: null, lanterns: [] };
   const lanternWishes = [0, 0, 0];
   const TAU = Math.PI * 2;
+  let coneTex = null;
+  let beamLayer = null;
+  let beamCone = null;
+  let beamCore = null;
+  let beamPool = null;
+
+  function getConeTexture() {
+    if (coneTex) return coneTex;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const side = g.createLinearGradient(0, 0, 0, 256);
+    side.addColorStop(0, 'rgba(255,246,214,0)');
+    side.addColorStop(0.18, 'rgba(255,246,214,0.5)');
+    side.addColorStop(0.5, 'rgba(255,250,226,0.95)');
+    side.addColorStop(0.82, 'rgba(255,246,214,0.5)');
+    side.addColorStop(1, 'rgba(255,246,214,0)');
+    g.fillStyle = side;
+    g.beginPath();
+    g.moveTo(0, 128);
+    g.lineTo(256, 0);
+    g.lineTo(256, 256);
+    g.closePath();
+    g.fill();
+    const fade = g.createRadialGradient(0, 128, 0, 0, 128, 300);
+    fade.addColorStop(0, 'rgba(255,255,255,1)');
+    fade.addColorStop(0.5, 'rgba(255,255,255,0.62)');
+    fade.addColorStop(0.82, 'rgba(255,255,255,0.2)');
+    fade.addColorStop(1, 'rgba(255,255,255,0)');
+    g.globalCompositeOperation = 'destination-in';
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 256, 256);
+    coneTex = c;
+    return c;
+  }
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -31,6 +67,8 @@
     stars: 84,
     waveRows: 15,
     waveCols: 13,
+    foamRows: 3,
+    foamCols: 12,
     grass: 130,
     flowers: 70,
     fringe: 40,
@@ -39,7 +77,9 @@
     petals: 12,
     fireflies: 26,
     dustCap: 60,
-    tracks: 72
+    tracks: 72,
+    gulls: 2,
+    waveMarks: 30
   };
 
   const MOODS = [
@@ -302,6 +342,56 @@
   }
 
   const palettes = MOODS.map(makePalette);
+
+  /* ------------------------------------------------------------------ */
+  /* Levels & persisted progress                                        */
+  /* ------------------------------------------------------------------ */
+  const COAST_LEVELS = [
+    {
+      id: 'morning', name: 'MORNING COAST', desc: '0.68 km · 5 shells · 晨光',
+      mood: 0, distance: 9000, shells: 5, speed: 1.0, shellGap: [800, 500],
+      parStars: [6, 8]
+    },
+    {
+      id: 'dusk', name: 'DUSK PROMENADE', desc: '1.05 km · 6 shells · 暮色',
+      mood: 2, distance: 14000, shells: 6, speed: 1.15, shellGap: [900, 600],
+      parStars: [8, 10]
+    },
+    {
+      id: 'storm', name: 'STORM POINT', desc: '1.35 km · 7 shells · 夜色',
+      mood: 3, distance: 18000, shells: 7, speed: 1.28, shellGap: [680, 440],
+      parStars: [9, 11]
+    }
+  ];
+  const COAST_SAVE_KEY = 'pelican-coast-progress-v1';
+
+  function blankCoastProgress() {
+    return { levels: COAST_LEVELS.map(function () { return { best: 0, cleared: false, stars: 0 }; }) };
+  }
+  function loadCoastProgress() {
+    const base = blankCoastProgress();
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(COAST_SAVE_KEY) || 'null');
+      if (raw && Array.isArray(raw.levels)) {
+        base.levels.forEach(function (entry, i) {
+          const s = raw.levels[i];
+          if (!s) return;
+          entry.best = Math.max(0, parseInt(s.best, 10) || 0);
+          entry.cleared = !!s.cleared;
+          entry.stars = Math.max(0, Math.min(3, parseInt(s.stars, 10) || 0));
+        });
+      }
+    } catch (e) {}
+    return base;
+  }
+  let coastProgress = loadCoastProgress();
+  let selectedCoastLevel = 0;
+  function saveCoastProgress() {
+    try { window.localStorage.setItem(COAST_SAVE_KEY, JSON.stringify(coastProgress)); } catch (e) {}
+  }
+  function coastLevelUnlocked(i) {
+    return i === 0 || !!(coastProgress.levels[i - 1] && coastProgress.levels[i - 1].cleared);
+  }
   const pal = {};
   let targetPal = {};
   for (const key in palettes[2]) {
@@ -322,6 +412,7 @@
     wheel: 0,
     wheelSpeed: 0,
     mood: 2,
+    fx: true,
     mouse: { x: 0, y: 0, tx: 0, ty: 0 },
     dust: [],
     dustAcc: 0,
@@ -330,6 +421,10 @@
     steer: 0,
     steerT: 0,
     lean: 0,
+    lane: 0,
+    events: 0,
+    nextEventAt: 4500,
+    oceanEvent: null,
     shells: [],
     sparks: [],
     tracks: [],
@@ -341,7 +436,19 @@
     nextKm: 1,
     flash: 0,
     trackAcc: 0.06,
-    audioAcc: 0
+    audioAcc: 0,
+    stage: 'dawn',
+    stageIndex: 0,
+    stageKms: [0, 2, 5, 8, 12],
+    stageLabels: ['晨雾启程', '微风缓坡', '午后长堤', '暮光抵达'],
+    stageHeads: ['海雾未散 · 车轮轻轻辗过露水', '风穿过橄榄林 · 把思绪吹软', '太阳偏西 · 影子越拉越长', '灯塔亮起 · 今天走了好远'],
+    finished: false,
+    postcards: 0,
+    level: 0,
+    levelActive: false,
+    levelTarget: 9000,
+    levelShellTarget: 5,
+    levelConfig: null
   };
 
   const L = {
@@ -423,6 +530,10 @@
     QUALITY.fireflies = low ? 14 : 26;
     QUALITY.dustCap = low ? 26 : 60;
     QUALITY.tracks = low ? 36 : 72;
+    QUALITY.foamRows = low ? 2 : 3;
+    QUALITY.foamCols = low ? 8 : 12;
+    QUALITY.gulls = low ? 1 : 2;
+    QUALITY.waveMarks = low ? 18 : 30;
     state.dpr = Math.min(window.devicePixelRatio || 1, low ? 1.75 : 2);
     canvas.width = Math.round(state.W * state.dpr);
     canvas.height = Math.round(state.H * state.dpr);
@@ -439,6 +550,7 @@
     L.compact = compact;
     L.scale = clamp(Math.min(W / 1060, H / 760), short ? 0.46 : 0.62, 1.5);
     L.bikeX = W * (short ? 0.6 : compact ? 0.5 : 0.465);
+    state.baseBikeX = L.bikeX;
     L.groundY = H * (short ? 0.68 : compact ? 0.775 : 0.835);
     L.horizon = H * 0.52;
     L.seaBottom = H * 0.615;
@@ -609,6 +721,73 @@
     }
   }
 
+  function drawOceanEvent() {
+    const ev = state.oceanEvent;
+    if (!ev) return;
+    const { W, horizon, seaBottom } = L;
+    const k = clamp(L.scale, 0.7, 1.2);
+    const baseX = W * (0.18 + (ev.seed % 1) * 0.14);
+    const baseY = horizon + (seaBottom - horizon) * 0.58;
+    for (let i = 0; i < 2; i++) {
+      const p = ev.t / 1.35 - i * 0.22;
+      if (p <= 0 || p >= 1) continue;
+      const jump = Math.sin(p * Math.PI);
+      const x = baseX + (i - 0.5) * 92 * k + p * 46;
+      const y = baseY - jump * 68 * k;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-0.42 + p * 1.05);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 25 * k, 8 * k, 0, 0, TAU);
+      ctx.fillStyle = rr(pal.ink, 0.88);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-2 * k, -2 * k);
+      ctx.lineTo(6 * k, -13 * k);
+      ctx.lineTo(11 * k, -1 * k);
+      ctx.closePath();
+      ctx.fillStyle = rr(pal.ink, 0.9);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-22 * k, 0);
+      ctx.lineTo(-34 * k, -7 * k);
+      ctx.lineTo(-33 * k, 5 * k);
+      ctx.closePath();
+      ctx.fillStyle = rr(pal.ink, 0.84);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(21 * k, -2 * k);
+      ctx.lineTo(34 * k, -4.5 * k);
+      ctx.lineTo(23 * k, 2.4 * k);
+      ctx.closePath();
+      ctx.fillStyle = rr(pal.ink, 0.9);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(3 * k, 3.2 * k, 17 * k, 2.8 * k, 0.05, 0, TAU);
+      ctx.fillStyle = rr(pal.seaGlint, 0.32);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(14 * k, -2.4 * k, 1.7 * k, 0, TAU);
+      ctx.fillStyle = rr(pal.seaGlint, 0.9);
+      ctx.fill();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.ellipse(x - 8 * k, y + 13 * k, 32 * k, 5 * k, 0, 0, TAU);
+      ctx.strokeStyle = rr(pal.seaGlint, 0.45 * (1 - p));
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    for (let s = 0; s < 2; s++) {
+      const p = ev.t / 2.6;
+      const radius = 8 + p * 54;
+      ctx.beginPath();
+      ctx.ellipse(baseX + (s - 0.5) * 70 * k, baseY + 2, radius * k, radius * 0.24 * k, 0, 0, TAU);
+      ctx.strokeStyle = rr(pal.seaGlint, (1 - p) * 0.5);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+  }
+
   function drawSea() {
     const { W, horizon, seaBottom } = L;
     const g = ctx.createLinearGradient(0, horizon, 0, seaBottom);
@@ -656,8 +835,9 @@
 
     // sun path on the water
     const sx = pal.sunX * W + state.mouse.x * 16;
-    for (let i = 0; i < 30; i++) {
-      const f = i / 30;
+    const waveMarks = QUALITY.waveMarks;
+    for (let i = 0; i < waveMarks; i++) {
+      const f = i / waveMarks;
       const y = horizon + 5 + Math.pow(f, 1.7) * (seaBottom - horizon - 8);
       const spread = 16 + f * 80;
       const x = sx + Math.sin(i * 2.3 + state.t * 0.7) * spread * 0.5;
@@ -679,8 +859,8 @@
 
   function drawShoreFoam() {
     const { W, seaBottom } = L;
-    const rows = QUALITY.low ? 2 : 3;
-    const cols = QUALITY.low ? 8 : 12;
+    const rows = QUALITY.foamRows;
+    const cols = QUALITY.foamCols;
     const span = W + 240;
     for (let r = 0; r < rows; r++) {
       const y = seaBottom - 15 - r * 4.5;
@@ -755,6 +935,9 @@
     const { W, horizon, H } = L;
     const night = clamp(pal.night || 0, 0, 1);
     if (night < 0.3) nightHits.lighthouse = null;
+    if (beamLayer && (night <= 0.05 || !state.fx) && beamLayer.style.opacity !== '0') {
+      beamLayer.style.opacity = '0';
+    }
     const span = W * 1.7;
     let shift = (state.distance * 0.06) % span;
     for (let k = -1; k <= 1; k++) {
@@ -797,7 +980,7 @@
       const ly = horizon + 2 - headlandProfile(lt, height);
       const lh = H * 0.026;
 
-      // rotating lighthouse beams — the night's storyteller
+      // rotating lighthouse beams — GPU composited CSS cone over the sea
       if (night > 0.05) {
         const flashAge = state.t - (state.lighthouseFlash || -99);
         const flash = flashAge >= 0 && flashAge < 1.8 ? Math.exp(-flashAge * 2.2) : 0;
@@ -807,31 +990,55 @@
         const oy = ly - lh * 0.74;
         const dx = Math.cos(a);
         const dy = Math.sin(a);
-        const nx = -dy;
-        const ny = dx;
-        ctx.save();
-        ctx.fillStyle = `rgba(255, 231, 174, ${(0.13 + flash * 0.24) * night})`;
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.lineTo(ox + dx * len + nx * len * (0.13 + flash * 0.06), oy + dy * len + ny * len * (0.13 + flash * 0.06));
-        ctx.lineTo(ox + dx * len - nx * len * (0.13 + flash * 0.06), oy + dy * len - ny * len * (0.13 + flash * 0.06));
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = `rgba(255, 243, 204, ${(0.24 + flash * 0.4) * night})`;
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.lineTo(ox + dx * len * 0.92 + nx * len * (0.034 + flash * 0.018), oy + dy * len * 0.92 + ny * len * (0.034 + flash * 0.018));
-        ctx.lineTo(ox + dx * len * 0.92 - nx * len * (0.034 + flash * 0.018), oy + dy * len * 0.92 - ny * len * (0.034 + flash * 0.018));
-        ctx.closePath();
-        ctx.fill();
+        const lite = W >= 700;
+
+        if (k === 0 && beamLayer) {
+          if (state.fx) {
+            const hw = len * 0.22;
+            beamLayer.style.opacity = night.toFixed(3);
+            if (beamCone) {
+              beamCone.style.opacity = clamp((lite ? 0.58 : 0.68) + flash * 0.4, 0, 1).toFixed(3);
+              beamCone.style.transform =
+                'translate3d(' + ox.toFixed(1) + 'px,' + (oy - 128).toFixed(1) + 'px,0) rotate(' +
+                a.toFixed(4) + 'rad) scale(' + (len / 256).toFixed(4) + ',' + ((hw * 2) / 256).toFixed(4) + ')';
+            }
+            if (beamCore) {
+              if (lite) {
+                const chw = hw * 0.32;
+                beamCore.style.opacity = clamp(0.34 + flash * 0.42, 0, 1).toFixed(3);
+                beamCore.style.transform =
+                  'translate3d(' + ox.toFixed(1) + 'px,' + (oy - 128).toFixed(1) + 'px,0) rotate(' +
+                  a.toFixed(4) + 'rad) scale(' + ((len * 0.97) / 256).toFixed(4) + ',' + ((chw * 2) / 256).toFixed(4) + ')';
+              } else if (beamCore.style.opacity !== '0') {
+                beamCore.style.opacity = '0';
+              }
+            }
+            if (beamPool) {
+              if (lite && dy > 0.08) {
+                const px = ox + dx * len * 0.94;
+                const py = clamp(oy + dy * len * 0.94, horizon + 10, L.seaBottom - 12);
+                const rw = len * (0.2 + flash * 0.05);
+                const s = rw / 128;
+                beamPool.style.opacity = clamp(0.6 + flash * 0.8, 0, 1).toFixed(3);
+                beamPool.style.transform =
+                  'translate3d(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px,0) translate(-50%,-50%) scale(' +
+                  s.toFixed(3) + ',' + (s * 0.22).toFixed(3) + ')';
+              } else if (beamPool.style.opacity !== '0') {
+                beamPool.style.opacity = '0';
+              }
+            }
+          } else if (beamLayer.style.opacity !== '0') {
+            beamLayer.style.opacity = '0';
+          }
+        }
+
         if (flash > 0.02) {
-          ctx.strokeStyle = `rgba(255, 243, 204, ${flash * 0.5 * night})`;
+          ctx.strokeStyle = 'rgba(255, 243, 204, ' + (flash * 0.5 * night).toFixed(3) + ')';
           ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.arc(ox, oy, 4 + flashAge * 26, 0, TAU);
           ctx.stroke();
         }
-        ctx.restore();
         if (lx > -30 && lx < W + 30 && (!nightHits.lighthouse || Math.abs(lx - W * 0.5) < Math.abs(nightHits.lighthouse.x - W * 0.5))) {
           nightHits.lighthouse = { x: lx, y: ly - lh * 0.74, r: W < 640 ? 34 : 26 };
         }
@@ -1686,22 +1893,25 @@
       state.shells.push({
         wx: state.nextShellAt,
         f: 0.34 + Math.random() * 0.4,
+        lane: (Math.random() * 2 - 1) * 0.92,
         seed: Math.random() * 10,
         pearl: Math.random() < 0.16,
         taken: false
       });
-      state.nextShellAt += 1350 + Math.random() * 1400;
+      const gap = state.levelConfig ? state.levelConfig.shellGap : [1100, 700];
+      state.nextShellAt += gap[0] + Math.random() * gap[1];
       guard++;
     }
 
     for (let i = state.shells.length - 1; i >= 0; i--) {
       const s = state.shells[i];
-      const x = s.wx - state.distance;
-      if (x < -70) {
+      const baseX = s.wx - state.distance;
+      const x = baseX + (s.lane || 0) * 54 * clamp(L.scale, 0.72, 1.15);
+      if (x < -90) {
         state.shells.splice(i, 1);
         continue;
       }
-      if (!s.taken && state.playing && state.speed > 0.08 && x < L.bikeX + 20 && x > L.bikeX - 70) {
+      if (!s.taken && state.playing && state.speed > 0.08 && Math.abs(baseX - L.bikeX) < 30 && Math.abs((s.lane || 0) - state.lane) < 0.46) {
         s.taken = true;
         state.shellsFound++;
         const y = pathLaneY(s.f);
@@ -1739,6 +1949,40 @@
       state.nextKm++;
     }
 
+    if (state.playing && !state.oceanEvent && state.distance >= state.nextEventAt) {
+      state.oceanEvent = { t: 0, seed: Math.random() * 10 };
+      state.events++;
+      state.nextEventAt = state.distance + 9000 + Math.random() * 6000;
+      setSpeed(state.speed + 0.14);
+      showToast('海豚跃出水面 · 海风加速');
+      if (window.PelicanAudio) window.PelicanAudio.chime();
+    }
+    if (state.oceanEvent) {
+      state.oceanEvent.t += dt;
+      if (state.oceanEvent.t > 2.6) state.oceanEvent = null;
+    }
+
+    for (let i = state.stageIndex + 1; i < state.stageLabels.length; i++) {
+      if (km >= state.stageKms[i]) {
+        state.stageIndex = i;
+        state.stage = ['dawn', 'noon', 'dusk', 'night'][Math.min(i, 3)];
+        setMood(Math.min(i, 3));
+        showToast(state.stageLabels[i] + ' · ' + state.stageHeads[i]);
+        if (window.PelicanAudio) window.PelicanAudio.chime();
+      }
+    }
+
+    if (!state.finished && km >= state.stageKms[state.stageKms.length - 1]) {
+      state.finished = true;
+      state.postcards = state.photosTaken;
+      showToast('抵达海岸尽头 · 解锁明信片 × ' + state.postcards);
+      if (window.PelicanAudio) window.PelicanAudio.chime();
+    }
+
+    if (state.levelActive && state.distance >= state.levelTarget) {
+      finishCoastLevel();
+    }
+
     state.flash *= Math.exp(-dt * 3.6);
 
     for (let i = state.sparks.length - 1; i >= 0; i--) {
@@ -1756,7 +2000,7 @@
     for (let i = 0; i < state.shells.length; i++) {
       const s = state.shells[i];
       if (s.taken) continue;
-      const x = s.wx - state.distance;
+      const x = s.wx - state.distance + (s.lane || 0) * 54 * k;
       if (x < -40 || x > L.W + 40) continue;
       const y = pathLaneY(s.f);
       const bob = Math.sin(state.t * 2 + s.seed * 4) * 1.2;
@@ -1946,7 +2190,7 @@
       ctx.stroke();
     });
 
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < QUALITY.gulls; i++) {
       const span = W * 1.35;
       const base = i === 0 ? 0.18 : 0.72;
       const x =
@@ -2314,6 +2558,7 @@
     drawSky();
     drawShootingStar();
     drawSea();
+    drawOceanEvent();
     drawHeadland();
     drawIslet();
     drawBirds();
@@ -2382,6 +2627,14 @@
     state.mouse.y += (state.mouse.ty - state.mouse.y) * Math.min(1, dt * 3.4);
     state.steer += (state.steerT - state.steer) * Math.min(1, dt * 6);
     state.lean = state.steer * 0.085 + Math.sin(state.t * 0.8) * 0.005;
+    if (state.playing) {
+      if (Math.abs(state.steerT) > 0.12) state.lane += state.steerT * dt * 0.9;
+      else state.lane *= Math.exp(-dt * 1.5);
+      state.lane = clamp(state.lane, -1, 1);
+    }
+    if (state.baseBikeX) {
+      L.bikeX = state.baseBikeX + state.lane * Math.min(74, L.W * 0.066);
+    }
 
     applyPalette(dt);
     updateDust(dt);
@@ -2412,11 +2665,30 @@
   const hintText = document.getElementById('hintText');
   const mileageEl = document.getElementById('mileage');
   const audioBtn = document.getElementById('audioBtn');
+  const fxBtn = document.getElementById('fxBtn');
   const journeyEl = document.getElementById('journey');
   const shellCountEl = document.getElementById('shellCount');
   const photoCountEl = document.getElementById('photoCount');
   const photoBarEl = document.getElementById('photoBar');
   const toastEl = document.getElementById('toast');
+  const missionEl = document.getElementById('mission');
+  const missionKickerEl = document.getElementById('missionKicker');
+  const missionMainEl = document.getElementById('missionMain');
+  const missionSubEl = document.getElementById('missionSub');
+  const missionBarEl = document.getElementById('missionBar');
+  const lvSelectEl = document.getElementById('lv-select');
+  const lvResultEl = document.getElementById('lv-result');
+  const lvCardsEl = document.getElementById('lv-cards');
+  const lvStartEl = document.getElementById('lv-start');
+  const lvNoteEl = document.getElementById('lv-note');
+  const lvResultKickerEl = document.getElementById('lv-result-kicker');
+  const lvResultTitleEl = document.getElementById('lv-result-title');
+  const lvResultScoreEl = document.getElementById('lv-result-score');
+  const lvResultStarsEl = document.getElementById('lv-result-stars');
+  const lvResultNoteEl = document.getElementById('lv-result-note');
+  const lvResultRetryEl = document.getElementById('lv-result-retry');
+  const lvResultSelectEl = document.getElementById('lv-result-select');
+  const lvResultNextEl = document.getElementById('lv-result-next');
 
   let toastTimer = 0;
   let pulseTimer = 0;
@@ -2461,6 +2733,185 @@
     hideHint();
   }
 
+  function coastStarText(n) {
+    return '★★★'.slice(0, n) + '☆☆☆'.slice(0, 3 - n);
+  }
+
+  function updateMission() {
+    if (!missionEl) return;
+    const lvl = COAST_LEVELS[state.level || 0];
+    const targetKm = lvl.distance * 0.000075;
+    const km = state.distance * 0.000075;
+    if (missionKickerEl) missionKickerEl.textContent = 'RUN 0' + ((state.level || 0) + 1) + ' · ' + lvl.name;
+    if (missionMainEl) missionMainEl.textContent = km.toFixed(2) + ' / ' + targetKm.toFixed(2) + ' km';
+    if (missionSubEl) missionSubEl.textContent = 'SHELLS ' + state.shellsFound + ' / ' + lvl.shells;
+    if (missionBarEl) missionBarEl.style.width = clamp(state.distance / lvl.distance, 0, 1) * 100 + '%';
+  }
+
+  function renderCoastCards() {
+    if (!lvCardsEl) return;
+    lvCardsEl.innerHTML = COAST_LEVELS.map(function (lvl, i) {
+      const pg = coastProgress.levels[i];
+      const open = coastLevelUnlocked(i);
+      return '<button class="lv-card' + (open ? '' : ' is-locked') + (i === selectedCoastLevel ? ' is-active' : '') + '" type="button" data-level="' + i + '"' + (open ? '' : ' disabled') + '>' +
+        '<span class="lv-no">0' + (i + 1) + '</span>' +
+        (open ? '' : '<span class="lv-lock">LOCK</span>') +
+        '<span class="lv-name">' + lvl.name + '</span>' +
+        '<span class="lv-meta">' + lvl.desc + '</span>' +
+        '<span class="lv-best">BEST ' + pg.best + '</span>' +
+        '<span class="lv-stars">' + coastStarText(pg.stars) + '</span>' +
+        '</button>';
+    }).join('');
+  }
+
+  function openCoastLevels() {
+    if (!lvSelectEl) return;
+    if (!coastLevelUnlocked(selectedCoastLevel)) selectedCoastLevel = 0;
+    if (lvResultEl) lvResultEl.hidden = true;
+    renderCoastCards();
+    lvSelectEl.hidden = false;
+    setPlaying(false);
+    setMood(COAST_LEVELS[selectedCoastLevel].mood);
+    if (lvNoteEl) {
+      const clearedCount = coastProgress.levels.filter(function (p) { return p.cleared; }).length;
+      if (clearedCount >= COAST_LEVELS.length) {
+        lvNoteEl.textContent = '三段海岸都已开放。刷新贝壳纪录，或者去夜色里再骑一段。';
+      } else {
+        const nextLvl = COAST_LEVELS[Math.min(clearedCount, COAST_LEVELS.length - 1)];
+        lvNoteEl.textContent = '在 ' + nextLvl.name + ' 捡到 ' + nextLvl.shells + ' 枚贝壳，解锁 ' +
+          COAST_LEVELS[Math.min(clearedCount + 1, COAST_LEVELS.length - 1)].name + '。';
+      }
+    }
+    updateMission();
+  }
+
+  function startCoastLevel(index) {
+    const idx = Math.max(0, Math.min(COAST_LEVELS.length - 1, index | 0));
+    if (!coastLevelUnlocked(idx)) return;
+    const lvl = COAST_LEVELS[idx];
+    selectedCoastLevel = idx;
+    state.level = idx;
+    state.levelConfig = lvl;
+    state.levelTarget = lvl.distance;
+    state.levelShellTarget = lvl.shells;
+    state.levelActive = true;
+    state.distance = 0;
+    state.shells.length = 0;
+    state.sparks.length = 0;
+    state.tracks.length = 0;
+    state.shellsFound = 0;
+    state.photosTaken = 0;
+    state.nextShellAt = 1500;
+    state.nextPhotoAt = 4300;
+    state.nextEventAt = 5200;
+    state.events = 0;
+    state.oceanEvent = null;
+    state.stageIndex = 0;
+    state.nextKm = 1;
+    state.finished = false;
+    state.lane = 0;
+    state.steerT = 0;
+    state.steer = 0;
+    state.flash = 0;
+    if (lvSelectEl) lvSelectEl.hidden = true;
+    if (lvResultEl) lvResultEl.hidden = true;
+    setMood(lvl.mood);
+    setSpeed(lvl.speed);
+    setPlaying(true);
+    updateMission();
+    updateHud();
+    showToast(lvl.name + ' · 出发');
+  }
+
+  function finishCoastLevel() {
+    if (!state.levelActive) return;
+    state.levelActive = false;
+    setPlaying(false);
+    const idx = state.level || 0;
+    const lvl = COAST_LEVELS[idx];
+    const pg = coastProgress.levels[idx];
+    const pass = state.shellsFound >= lvl.shells;
+    let stars = 0;
+    if (pass) {
+      if (state.shellsFound >= lvl.parStars[1]) stars = 3;
+      else if (state.shellsFound >= lvl.parStars[0]) stars = 2;
+      else stars = 1;
+    }
+    const score = state.shellsFound * 100 + state.photosTaken * 150 + (pass ? 200 : 0);
+    const isBest = score > pg.best;
+    pg.best = Math.max(pg.best, score);
+    if (pass) pg.cleared = true;
+    pg.stars = Math.max(pg.stars, stars);
+    saveCoastProgress();
+    if (window.CoastalPlayground) {
+      try {
+        window.CoastalPlayground.report('coast', { cleared: pass, daily: state.shellsFound, shells: state.shellsFound });
+      } catch (err) {}
+    }
+
+    if (lvResultKickerEl) lvResultKickerEl.textContent = lvl.name + ' · ' + (pass ? 'ARRIVED' : 'SHORT OF SHELLS');
+    if (lvResultTitleEl) {
+      lvResultTitleEl.textContent = pass
+        ? (idx + 1 < COAST_LEVELS.length && !coastProgress.levels[idx + 1].cleared ? '下一段海岸，解锁。' : '这一段，骑完了。')
+        : '贝壳还不够，再骑一次。';
+    }
+    if (lvResultScoreEl) lvResultScoreEl.textContent = String(score);
+    if (lvResultStarsEl) lvResultStarsEl.textContent = coastStarText(stars);
+    if (lvResultNoteEl) {
+      lvResultNoteEl.textContent = (isBest ? 'NEW BEST · ' : 'BEST ') + pg.best +
+        ' · 贝壳 ' + state.shellsFound + '/' + lvl.shells + ' · 照片 ' + state.photosTaken;
+    }
+    if (lvResultNextEl) {
+      const hasNext = idx + 1 < COAST_LEVELS.length;
+      lvResultNextEl.hidden = !hasNext;
+      lvResultNextEl.disabled = !hasNext || !pass;
+      lvResultNextEl.textContent = hasNext ? '下一段海岸' : '已通关';
+    }
+    if (lvResultEl) lvResultEl.hidden = false;
+    renderCoastCards();
+    updateMission();
+    updateHud();
+  }
+
+  if (lvCardsEl) {
+    lvCardsEl.addEventListener('click', function (e) {
+      const card = e.target.closest('.lv-card');
+      if (!card || card.disabled) return;
+      const i = parseInt(card.getAttribute('data-level'), 10) || 0;
+      if (!coastLevelUnlocked(i)) return;
+      selectedCoastLevel = i;
+      setMood(COAST_LEVELS[i].mood);
+      renderCoastCards();
+    });
+  }
+  if (lvStartEl) {
+    lvStartEl.addEventListener('click', function () { startCoastLevel(selectedCoastLevel); });
+  }
+  if (lvResultRetryEl) {
+    lvResultRetryEl.addEventListener('click', function () { startCoastLevel(state.level || 0); });
+  }
+  if (lvResultSelectEl) {
+    lvResultSelectEl.addEventListener('click', function () { openCoastLevels(); });
+  }
+  if (lvResultNextEl) {
+    lvResultNextEl.addEventListener('click', function () {
+      const next = (state.level || 0) + 1;
+      if (next >= COAST_LEVELS.length || !coastLevelUnlocked(next)) return;
+      startCoastLevel(next);
+    });
+  }
+
+  function setFx(on, silent) {
+    state.fx = !!on;
+    if (fxBtn) {
+      fxBtn.classList.toggle('is-off', !state.fx);
+      fxBtn.setAttribute('aria-pressed', String(state.fx));
+      fxBtn.setAttribute('aria-label', state.fx ? '关闭灯塔光效' : '开启灯塔光效');
+    }
+    if (!state.fx && beamLayer) beamLayer.style.opacity = '0';
+    if (!silent) showToast(state.fx ? '灯塔光效已开启' : '灯塔光效已关闭');
+  }
+
   let hintHidden = false;
   function hideHint() {
     if (hintHidden) return;
@@ -2494,6 +2945,7 @@
       const p = clamp(1 - (state.nextPhotoAt - state.distance) / state.photoInterval, 0, 1);
       photoBarEl.style.transform = 'scaleX(' + p.toFixed(3) + ')';
     }
+    updateMission();
   }
 
   function syncAudioUI() {
@@ -2593,6 +3045,13 @@
   }
 
   function setupUI() {
+    beamLayer = document.getElementById('beamLayer');
+    beamCone = document.getElementById('beamCone');
+    beamCore = document.getElementById('beamCore');
+    beamPool = document.getElementById('beamPool');
+    if (beamCone) beamCone.style.backgroundImage = 'url("' + getConeTexture().toDataURL() + '")';
+    if (beamCore) beamCore.style.backgroundImage = 'url("' + getConeTexture().toDataURL() + '")';
+    setFx(state.fx, true);
     updatePlayUI();
     speedVal.textContent = state.speed.toFixed(1) + '×';
     updateHud();
@@ -2610,6 +3069,10 @@
     moodBtns.forEach((btn) => {
       btn.addEventListener('click', () => setMood(parseInt(btn.dataset.mood, 10)));
     });
+
+    if (fxBtn) {
+      fxBtn.addEventListener('click', () => setFx(!state.fx));
+    }
 
     if (audioBtn) {
       audioBtn.addEventListener('click', () => {
@@ -2756,9 +3219,15 @@
     }, { passive: true });
 
     requestAnimationFrame(frame);
+    openCoastLevels();
   }
 
-  window.__pelican = { state, L, quality: QUALITY, setMood, setSpeed, setPlaying, canvas, nightHits, lanternWishes };
+  window.__pelican = {
+    state, L, quality: QUALITY, setMood, setSpeed, setPlaying, setFx, canvas, nightHits, lanternWishes,
+    levels: COAST_LEVELS, openLevels: openCoastLevels, startLevel: startCoastLevel,
+    get progress() { return coastProgress; },
+    resetProgress: function () { coastProgress = blankCoastProgress(); selectedCoastLevel = 0; saveCoastProgress(); renderCoastCards(); }
+  };
 
   init();
 })();

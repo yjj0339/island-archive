@@ -149,7 +149,12 @@
       scene = window.PoolScene.init({
         canvas: $('#pool-canvas'),
         products: PRODUCTS,
-        onSelect: function (id) { selectToy(id, true); }
+        onSelect: function (id) { selectToy(id, true); },
+        onToyHit: function (id) {
+          var hit = byId[id];
+          if (hit) toast('BONK · ' + hit.name.toUpperCase());
+        },
+        onGame: handleGameEvent
       });
     } catch (err) {
       scene = null;
@@ -164,11 +169,14 @@
       return;
     }
 
-    scene.setTheme(currentTheme());
+    scene.setTheme(POOL_LEVELS[selectedLevel].theme);
     scene.select(PRODUCTS[state.index].id);
     scene.setAutoRotate(state.autoRotate);
+    if (scene.setLevelPreview) scene.setLevelPreview(selectedLevel);
+    window.__poolScene = scene;
     window.setTimeout(function () {
       if (loading) loading.classList.add('is-hidden');
+      openLevelSelect();
     }, 420);
   }
 
@@ -910,6 +918,430 @@
     });
   }
 
+  /* ---------- pool hoops game ---------- */
+  var poolWrap = $('#pool-canvas-wrap');
+  var gameBtn = $('#pool-game');
+  var gameHud = $('#pool-game-hud');
+  var pgScore = $('#pg-score');
+  var pgTime = $('#pg-time');
+  var pgBest = $('#pg-best');
+  var pgRound = $('#pg-round');
+  var pgBanner = $('#pg-banner');
+  var pgResult = $('#pg-result');
+  var pgResultKicker = $('#pg-result-kicker');
+  var pgResultScore = $('#pg-result-score');
+  var pgResultNote = $('#pg-result-note');
+  var pgAgain = $('#pg-again');
+  var pgShoot = $('#pg-shoot');
+  var pgJoystick = $('#pg-joystick');
+  var pgKnob = $('#pg-knob');
+  var bannerTimer = 0;
+  var gameKeys = {};
+  var joy = { active: false, id: null, cx: 0, cy: 0, max: 40 };
+
+  /* ---------- level progression ---------- */
+  var POOL_LEVELS = [
+    {
+      id: 'sunset', name: 'SUNSET POOL', desc: '60s · TARGET 14',
+      theme: 'light', time: 60, target: 14, drift: 0, lanes: false, obstacles: false
+    },
+    {
+      id: 'neon', name: 'NEON LANES', desc: '50s · TARGET 18 · BUOYS',
+      theme: 'dark', time: 50, target: 18, drift: 0.85, lanes: true, obstacles: true
+    },
+    {
+      id: 'tide', name: 'TIDE POOL', desc: '45s · TARGET 22 · FAST DRIFT',
+      theme: 'dark', time: 45, target: 22, drift: 1.15, lanes: true, obstacles: true
+    }
+  ];
+  var POOL_SAVE_KEY = 'poolpals-hoops-progress-v1';
+  var progress = loadPoolProgress();
+  var selectedLevel = 0;
+
+  function blankPoolProgress() {
+    return { levels: POOL_LEVELS.map(function () { return { best: 0, cleared: false, stars: 0 }; }) };
+  }
+
+  function loadPoolProgress() {
+    var base = blankPoolProgress();
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(POOL_SAVE_KEY) || 'null');
+      if (raw && Array.isArray(raw.levels)) {
+        base.levels.forEach(function (entry, i) {
+          var s = raw.levels[i];
+          if (!s) return;
+          entry.best = Math.max(0, parseInt(s.best, 10) || 0);
+          entry.cleared = !!s.cleared;
+          entry.stars = Math.max(0, Math.min(3, parseInt(s.stars, 10) || 0));
+          if (entry.best === 0 && entry.cleared) entry.stars = Math.max(1, entry.stars);
+        });
+      }
+    } catch (err) {}
+    return base;
+  }
+
+  function savePoolProgress() {
+    try { window.localStorage.setItem(POOL_SAVE_KEY, JSON.stringify(progress)); } catch (err) {}
+  }
+
+  function levelUnlocked(i) {
+    return i === 0 || !!(progress.levels[i - 1] && progress.levels[i - 1].cleared);
+  }
+
+  function starsFor(levelIndex, score) {
+    var target = POOL_LEVELS[levelIndex].target;
+    if (score < target) return 0;
+    if (score >= Math.round(target * 1.8)) return 3;
+    if (score >= Math.round(target * 1.3)) return 2;
+    return 1;
+  }
+
+  function starText(n) {
+    return '★★★'.slice(0, n) + '☆☆☆'.slice(0, 3 - n);
+  }
+
+  var lvSelect = $('#lv-select');
+  var lvResult = $('#lv-result');
+  var lvCards = $('#lv-cards');
+  var lvStart = $('#lv-start');
+  var lvNote = $('#lv-note');
+  var lvResultKicker = $('#lv-result-kicker');
+  var lvResultTitle = $('#lv-result-title');
+  var lvResultScore = $('#lv-result-score');
+  var lvResultStars = $('#lv-result-stars');
+  var lvResultNote = $('#lv-result-note');
+  var lvResultRetry = $('#lv-result-retry');
+  var lvResultSelect = $('#lv-result-select');
+  var lvResultNext = $('#lv-result-next');
+
+  function renderLevelCards() {
+    if (!lvCards) return;
+    lvCards.innerHTML = POOL_LEVELS.map(function (lvl, i) {
+      var pg = progress.levels[i];
+      var open = levelUnlocked(i);
+      var locked = open ? '' : ' is-locked';
+      var active = i === selectedLevel ? ' is-active' : '';
+      return '<button class="lv-card' + locked + active + '" type="button" data-level="' + i + '"' +
+        (open ? '' : ' disabled') + '>' +
+        '<span class="lv-no">0' + (i + 1) + '</span>' +
+        (open ? '' : '<span class="lv-lock">LOCK</span>') +
+        '<span class="lv-name">' + lvl.name + '</span>' +
+        '<span class="lv-meta">' + lvl.desc + '</span>' +
+        '<span class="lv-best">BEST ' + pg.best + '</span>' +
+        '<span class="lv-stars">' + starText(pg.stars) + '</span>' +
+        '</button>';
+    }).join('');
+  }
+
+  function openLevelSelect() {
+    if (!lvSelect) return;
+    if (scene && scene.gameState && scene.gameState().active) return;
+    if (!levelUnlocked(selectedLevel)) selectedLevel = 0;
+    if (lvResult) lvResult.hidden = true;
+    if (gameHud) gameHud.hidden = true;
+    if (poolWrap) poolWrap.classList.remove('game-on');
+    if (gameBtn) gameBtn.textContent = 'PLAY HOOPS';
+    renderLevelCards();
+    lvSelect.hidden = false;
+    if (scene) {
+      if (scene.setLevelPreview) scene.setLevelPreview(selectedLevel);
+      if (scene.setTheme) scene.setTheme(POOL_LEVELS[selectedLevel].theme);
+    }
+    if (lvNote) {
+      var clearedCount = 0;
+      progress.levels.forEach(function (p) { if (p.cleared) clearedCount += 1; });
+      if (clearedCount >= POOL_LEVELS.length) {
+        lvNote.textContent = '三座泳池都已开放。刷新纪录，或者去最深的一池再试一次。';
+      } else {
+        var nextLvl = POOL_LEVELS[Math.min(clearedCount, POOL_LEVELS.length - 1)];
+        lvNote.textContent = '在 ' + nextLvl.name + ' 拿到 ' + nextLvl.target + ' 分，解锁 ' +
+          POOL_LEVELS[Math.min(clearedCount + 1, POOL_LEVELS.length - 1)].name + '。';
+      }
+    }
+  }
+
+  function selectPoolLevel(i) {
+    if (!levelUnlocked(i)) return;
+    selectedLevel = i;
+    renderLevelCards();
+    if (scene) {
+      if (scene.setLevelPreview) scene.setLevelPreview(i);
+      if (scene.setTheme) scene.setTheme(POOL_LEVELS[i].theme);
+    }
+    if (hint) hint.textContent = POOL_LEVELS[i].desc;
+  }
+
+  function startSelectedLevel() {
+    if (!scene || !scene.startGame) {
+      toast('THE POOL IS STILL FILLING');
+      return;
+    }
+    if (scene.gameState().active) return;
+    var lvl = POOL_LEVELS[selectedLevel];
+    var pg = progress.levels[selectedLevel];
+    if (lvSelect) lvSelect.hidden = true;
+    if (lvResult) lvResult.hidden = true;
+    if (scene.setLevelPreview) scene.setLevelPreview(selectedLevel);
+    if (scene.setTheme) scene.setTheme(lvl.theme);
+    scene.setAutoRotate(false);
+    scene.startGame({
+      level: selectedLevel,
+      time: lvl.time,
+      target: lvl.target,
+      drift: lvl.drift,
+      lanes: lvl.lanes,
+      obstacles: lvl.obstacles,
+      best: pg.best
+    });
+    if (poolSection) {
+      var poolTop = poolSection.getBoundingClientRect().top + window.scrollY - 8;
+      window.scrollTo({ top: poolTop, behavior: prefersReduced ? 'auto' : 'smooth' });
+    }
+  }
+
+  function finishPoolLevel(ev) {
+    var idx = Math.max(0, Math.min(POOL_LEVELS.length - 1, ev.level || 0));
+    var lvl = POOL_LEVELS[idx];
+    var pg = progress.levels[idx];
+    var pass = ev.score >= ev.target;
+    var stars = starsFor(idx, ev.score);
+    var newBest = ev.score > pg.best;
+    pg.best = Math.max(pg.best, ev.score);
+    if (pass) pg.cleared = true;
+    pg.stars = Math.max(pg.stars, stars);
+    savePoolProgress();
+    if (window.CoastalPlayground) {
+      try {
+        window.CoastalPlayground.report('pool', { cleared: pass, daily: ev.score, hoops: ev.made || 0 });
+      } catch (err) {}
+    }
+
+    if (lvResultKicker) lvResultKicker.textContent = lvl.name + ' · ' + (pass ? 'CLEARED' : 'TIME UP');
+    if (lvResultTitle) {
+      if (pass && idx + 1 < POOL_LEVELS.length && !progress.levels[idx + 1].cleared) {
+        lvResultTitle.textContent = '下一座泳池，解锁。';
+      } else if (pass) {
+        lvResultTitle.textContent = '这一局，漂亮。';
+      } else {
+        lvResultTitle.textContent = '再来一局，追回来。';
+      }
+    }
+    if (lvResultScore) lvResultScore.textContent = String(ev.score);
+    if (lvResultStars) lvResultStars.textContent = starText(pass ? Math.max(1, stars) : 0);
+    if (lvResultNote) {
+      lvResultNote.textContent = (newBest ? 'NEW BEST · ' : 'BEST ') + pg.best + ' · 目标 ' + ev.target;
+    }
+    if (lvResultNext) {
+      var canNext = pass && idx + 1 < POOL_LEVELS.length;
+      lvResultNext.hidden = idx + 1 >= POOL_LEVELS.length;
+      lvResultNext.disabled = !canNext;
+      lvResultNext.textContent = canNext ? '下一座泳池' : '已通关';
+    }
+    if (lvResult) lvResult.hidden = false;
+    renderLevelCards();
+  }
+
+  if (lvCards) {
+    lvCards.addEventListener('click', function (e) {
+      var card = e.target.closest('.lv-card');
+      if (!card || card.disabled) return;
+      selectPoolLevel(parseInt(card.getAttribute('data-level'), 10) || 0);
+    });
+  }
+  if (lvStart) lvStart.addEventListener('click', startSelectedLevel);
+  if (lvResultRetry) {
+    lvResultRetry.addEventListener('click', function () {
+      if (lvResult) lvResult.hidden = true;
+      startSelectedLevel();
+    });
+  }
+  if (lvResultSelect) {
+    lvResultSelect.addEventListener('click', function () {
+      if (lvResult) lvResult.hidden = true;
+      openLevelSelect();
+    });
+  }
+  if (lvResultNext) {
+    lvResultNext.addEventListener('click', function () {
+      if (selectedLevel + 1 >= POOL_LEVELS.length) return;
+      if (!levelUnlocked(selectedLevel + 1)) return;
+      selectedLevel += 1;
+      if (lvResult) lvResult.hidden = true;
+      startSelectedLevel();
+    });
+  }
+
+  function banner(text, tone) {
+    if (!pgBanner) return;
+    pgBanner.textContent = text;
+    pgBanner.classList.remove('is-show');
+    void pgBanner.offsetWidth;
+    pgBanner.style.color = tone === 'pink' ? '#ff9fc5' : (tone === 'gold' ? '#ffd447' : '#fff6e3');
+    pgBanner.classList.add('is-show');
+    window.clearTimeout(bannerTimer);
+    bannerTimer = window.setTimeout(function () {
+      pgBanner.classList.remove('is-show');
+    }, 1250);
+  }
+
+  function refreshGameUI() {
+    if (!scene || !scene.gameState) return;
+    var g = scene.gameState();
+    if (pgScore) pgScore.textContent = String(g.score);
+    if (pgTime) {
+      pgTime.textContent = String(Math.ceil(g.timeLeft));
+      pgTime.classList.toggle('is-hot', g.timeLeft <= 10 && g.active);
+    }
+    if (pgBest) pgBest.textContent = String(g.best);
+    if (pgRound) pgRound.textContent = 'ROUND ' + ('0' + Math.max(1, g.round)).slice(-2);
+    if (pgShoot) pgShoot.classList.toggle('is-cool', g.cooldown > 0.05);
+    if (gameHud) gameHud.hidden = !g.active;
+    if (gameBtn) gameBtn.textContent = g.active ? 'END ROUND' : 'PLAY HOOPS';
+  }
+
+  function handleGameEvent(ev) {
+    if (!ev) return;
+    if (ev.type === 'start') {
+      if (poolWrap) poolWrap.classList.add('game-on');
+      if (pgResult) pgResult.hidden = true;
+      banner('ROUND ' + ('0' + ev.round).slice(-2) + ' · GO', 'gold');
+      if (hint) hint.textContent = coarsePointer ? 'LEFT STICK STEER · TAP SHOOT' : 'WASD / ARROWS STEER · SPACE SHOOT';
+      refreshGameUI();
+    } else if (ev.type === 'score') {
+      banner((ev.perfect ? 'PERFECT +' : 'SWISH +') + ev.points + (ev.combo > 1 ? ' · x' + ev.combo : ''), 'gold');
+    } else if (ev.type === 'miss') {
+      banner('RIM · TRY AGAIN', 'pink');
+    } else if (ev.type === 'far') {
+      banner('GET CLOSER · ' + ev.dist.toFixed(1) + 'M', 'pink');
+    } else if (ev.type === 'pickup') {
+      banner('+1 · SQUEAK', 'gold');
+    } else if (ev.type === 'warning') {
+      toast('10 SECONDS · KEEP SHOOTING');
+    } else if (ev.type === 'bump') {
+      banner('BUOY · WATCH YOUR LINE', 'pink');
+    } else if (ev.type === 'end') {
+      if (poolWrap) poolWrap.classList.remove('game-on');
+      if (gameHud) gameHud.hidden = true;
+      finishPoolLevel(ev);
+      if (hint) hint.textContent = coarsePointer ? 'SWIPE TO SPIN · TAP WATER TO TOSS' : 'DRAG TO ORBIT · CLICK A TOY · TAP WATER TO TOSS';
+      refreshGameUI();
+    }
+  }
+
+  function shootNow() {
+    if (!scene || !scene.shoot) return;
+    var res = scene.shoot();
+    if (res && res.ok && pgShoot) {
+      pgShoot.classList.add('is-cool');
+    }
+  }
+
+  function startHoops() {
+    if (!scene || !scene.startGame) {
+      toast('THE POOL IS STILL FILLING');
+      return;
+    }
+    var g = scene.gameState();
+    if (g.active) {
+      scene.endGame();
+      return;
+    }
+    scene.setGameMove(0, 0);
+    openLevelSelect();
+  }
+
+  if (gameBtn) gameBtn.addEventListener('click', startHoops);
+  if (pgAgain) pgAgain.addEventListener('click', function () {
+    if (pgResult) pgResult.hidden = true;
+    startSelectedLevel();
+  });
+  var pgExit = $('#pg-exit');
+  if (pgExit) {
+    pgExit.addEventListener('click', function () {
+      if (scene && scene.endGame) scene.endGame();
+    });
+  }
+  if (pgShoot) {
+    pgShoot.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      shootNow();
+    });
+  }
+
+  function joyMove(e) {
+    var dx = e.clientX - joy.cx;
+    var dy = e.clientY - joy.cy;
+    var d = Math.sqrt(dx * dx + dy * dy);
+    var limit = joy.max;
+    if (d > limit) {
+      dx = dx / d * limit;
+      dy = dy / d * limit;
+    }
+    if (pgKnob) pgKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+    if (scene && scene.setGameMove) scene.setGameMove(dx / limit, -dy / limit);
+  }
+
+  function joyEnd() {
+    joy.active = false;
+    joy.id = null;
+    if (pgKnob) pgKnob.style.transform = 'translate(0,0)';
+    if (scene && scene.setGameMove) scene.setGameMove(0, 0);
+  }
+
+  if (pgJoystick) {
+    pgJoystick.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      var rect = pgJoystick.getBoundingClientRect();
+      joy.active = true;
+      joy.id = e.pointerId;
+      joy.cx = rect.left + rect.width / 2;
+      joy.cy = rect.top + rect.height / 2;
+      joy.max = rect.width * 0.34;
+      try { pgJoystick.setPointerCapture(e.pointerId); } catch (err) {}
+      joyMove(e);
+    });
+    pgJoystick.addEventListener('pointermove', function (e) {
+      if (!joy.active || e.pointerId !== joy.id) return;
+      e.preventDefault();
+      joyMove(e);
+    });
+    pgJoystick.addEventListener('pointerup', joyEnd);
+    pgJoystick.addEventListener('pointercancel', joyEnd);
+  }
+
+  function applyGameKeys() {
+    var left = gameKeys.ArrowLeft || gameKeys.KeyA;
+    var right = gameKeys.ArrowRight || gameKeys.KeyD;
+    var up = gameKeys.ArrowUp || gameKeys.KeyW;
+    var down = gameKeys.ArrowDown || gameKeys.KeyS;
+    var x = (right ? 1 : 0) - (left ? 1 : 0);
+    var z = (down ? 1 : 0) - (up ? 1 : 0);
+    if (scene && scene.setGameMove) scene.setGameMove(x, z);
+  }
+
+  window.addEventListener('keydown', function (e) {
+    if (!poolWrap || !poolWrap.classList.contains('game-on')) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('input, textarea, select')) return;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].indexOf(e.code) >= 0) {
+      e.preventDefault();
+    }
+    if (e.code === 'Space') {
+      shootNow();
+      return;
+    }
+    gameKeys[e.code] = true;
+    applyGameKeys();
+  });
+
+  window.addEventListener('keyup', function (e) {
+    if (!gameKeys[e.code]) return;
+    delete gameKeys[e.code];
+    applyGameKeys();
+  });
+
+  window.setInterval(refreshGameUI, 120);
+
   /* ---------- init ---------- */
   applyTheme(currentTheme());
   renderCart();
@@ -922,7 +1354,13 @@
     products: PRODUCTS,
     select: selectToy,
     openCart: openCart,
-    get scene() { return scene; }
+    levels: POOL_LEVELS,
+    openLevels: openLevelSelect,
+    startLevel: function (i) { selectPoolLevel(i); startSelectedLevel(); },
+    resetProgress: function () { progress = blankPoolProgress(); selectedLevel = 0; savePoolProgress(); renderLevelCards(); },
+    get scene() { return scene; },
+    get progress() { return progress; },
+    get selectedLevel() { return selectedLevel; }
   };
 
 

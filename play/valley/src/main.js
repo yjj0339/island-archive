@@ -12,7 +12,7 @@ import { createCabin } from './cabin.js';
 import { createMall } from './mall.js';
 import { createRiver } from './river.js';
 import { createPeople } from './people.js';
-import { createMineLandmark } from './landmark.js';
+import { createMineLandmark, createMineShrine, createMineWalk } from './landmark.js';
 import { glowTexture } from './textures.js';
 import { clamp, damp, easeInOutCubic, lerp, smoothstep } from './utils.js';
 
@@ -266,8 +266,10 @@ const mall = createMall();
 const river = createRiver();
 const people = createPeople();
 const mine = createMineLandmark();
-scene.add(environment.group, factory.group, cabin.group, mall.group, river.group, people.group, mine.group, mine.label);
-environment.labelSprites.push(mine.label);
+const shrine = createMineShrine();
+const mineWalk = createMineWalk();
+scene.add(environment.group, factory.group, cabin.group, mall.group, river.group, people.group, mine.group, mine.label, shrine.group, shrine.label, mineWalk.group);
+environment.labelSprites.push(mine.label, shrine.label);
 
 /* ------------------------------------------------------------------ */
 /* Camera presets & transitions                                        */
@@ -279,6 +281,7 @@ const VIEWS = {
   mall: { pos: new THREE.Vector3(76, 11.5, 42), target: new THREE.Vector3(60, 5, 86), name: '山谷商场' },
   river: { pos: new THREE.Vector3(30, 11, 57), target: new THREE.Vector3(0, 2, 32), name: '溪流木桥' },
   mine: { pos: new THREE.Vector3(-24, 10, 90), target: new THREE.Vector3(-58, 3.6, 70), name: '废弃矿场' },
+  nightwalk: { pos: new THREE.Vector3(-31, 4.8, 57), target: new THREE.Vector3(-50, 2.4, 79), name: '矿工夜路' },
 };
 
 let camTween = null;
@@ -411,6 +414,7 @@ function applyLighting(night, time) {
 document.querySelectorAll('.view-btn').forEach((button) => {
   button.addEventListener('click', () => {
     stopTour();
+    if (button.dataset.view === 'nightwalk') targetNight = 1;
     flyTo(button.dataset.view, 1.9);
   });
 });
@@ -431,6 +435,7 @@ window.addEventListener('keydown', (event) => {
   if (key === '4') { stopTour(); flyTo('mall'); }
   if (key === '5') { stopTour(); flyTo('river'); }
   if (key === '6') { stopTour(); flyTo('mine'); }
+  if (key === '7') { stopTour(); targetNight = 1; flyTo('nightwalk'); }
   if (key === 'n') cyclePhase();
   if (key === 't') { if (touring) stopTour(); else startTour(); }
   if (key === 'h') document.body.classList.toggle('ui-hidden');
@@ -466,6 +471,14 @@ canvas.addEventListener('pointerup', (event) => {
   pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
+  // Quest props take priority over the big floating region labels.
+  const questHit = raycaster.intersectObjects(factory.questHits, false)
+    .find((h) => h.object.userData.enabled);
+  if (questHit) {
+    stopTour();
+    handleQuestClick(questHit.object.userData.quest);
+    return;
+  }
   // Near labels fade to transparent; ignore those invisible hit areas.
   const hit = raycaster.intersectObjects(environment.labelSprites, false)
     .find((h) => (h.object.material?.opacity ?? 1) > 0.08);
@@ -474,6 +487,132 @@ canvas.addEventListener('pointerup', (event) => {
     flyTo(hit.object.userData.view, 1.9);
   }
 });
+
+/* ------------------------------------------------------------------ */
+/* Production work order: a short, clickable task chain                */
+/* ------------------------------------------------------------------ */
+const QUEST_STEPS = [
+  { key: 'order', title: '接取试运行工单', hint: '点击厂区门口发光的工单牌，接取「金工件」试运行任务' },
+  { key: 'hopper', title: '确认原料入线', hint: '点击左侧上料斗，让金色工件进入产线' },
+  { key: 'panel', title: '产线切至加急', hint: '点击产线中控台，让机械臂与传送带全速运转' },
+  { key: 'outfeed', title: '验收下线成品', hint: '点击出货口的金色成品，完成验收' },
+];
+const quest = { state: 'idle', done: 0 };
+const questEls = {
+  card: document.getElementById('quest'),
+  state: document.getElementById('quest-state'),
+  steps: Array.from(document.querySelectorAll('#quest-steps li')),
+  fill: document.getElementById('quest-fill'),
+  hint: document.getElementById('quest-hint'),
+  btn: document.getElementById('quest-btn'),
+  btnText: document.querySelector('#quest-btn b'),
+};
+let questToastTimer = 0;
+
+function questToast(text) {
+  const el = document.getElementById('quest-toast');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(questToastTimer);
+  questToastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+function renderQuest() {
+  if (!questEls.card) return;
+  const active = quest.state === 'active';
+  const done = quest.state === 'done';
+  questEls.state.textContent = done ? '已完成' : active ? `进行中 ${quest.done}/4` : '待接取';
+  questEls.state.className = done ? 'state-done' : active ? 'state-active' : '';
+  questEls.steps.forEach((li, i) => {
+    li.classList.toggle('done', i < quest.done);
+    li.classList.toggle('current', active && i === quest.done);
+    const badge = li.querySelector('i');
+    if (badge) badge.textContent = i < quest.done ? '✓' : String(i + 1);
+  });
+  questEls.fill.style.width = `${(quest.done / QUEST_STEPS.length) * 100}%`;
+  questEls.hint.textContent = done
+    ? '验收完成 · 金色工件已入库，班组 KPI +120'
+    : active
+      ? QUEST_STEPS[quest.done]?.hint || ''
+      : '点击厂区门口发光的工单牌接取任务';
+  if (questEls.btnText) {
+    questEls.btnText.textContent = done ? '工单已完成' : active ? `工单 ${quest.done}/4` : '生产工单';
+  }
+}
+
+function handleQuestClick(key) {
+  if (quest.state === 'done') {
+    questToast('试运行工单已完成 · 产线保持加急运转');
+    return;
+  }
+  if (quest.state === 'idle' && key !== 'order') {
+    questToast('请先点击厂区门口的发光工单牌接取任务');
+    return;
+  }
+  const expected = QUEST_STEPS[quest.done];
+  if (!expected) return;
+  if (key !== expected.key) {
+    questToast(`当前任务：${expected.title}`);
+    return;
+  }
+  if (key === 'order') {
+    quest.state = 'active';
+    quest.done = 0;
+  }
+  if (key === 'hopper') factory.dropGoldenPart();
+  if (key === 'panel') factory.setLineMode('boost');
+  if (key === 'outfeed') {
+    if (!factory.goldenReady) {
+      questToast('金色工件正在产线上运行，请等它抵达出货口');
+      return;
+    }
+    factory.celebrate();
+    factory.grantReward();
+  }
+  quest.done += 1;
+  if (quest.done >= QUEST_STEPS.length) {
+    quest.state = 'done';
+    factory.setQuestStep(4);
+    questToast('试运行完成 · 金工件验收通过，班组 KPI +120');
+  } else {
+    factory.setQuestStep(quest.done);
+    questToast(`任务推进：${QUEST_STEPS[quest.done].title}`);
+  }
+  renderQuest();
+}
+
+function focusQuestTarget(key) {
+  const pos = factory.questTargetPosition(key);
+  if (!pos) return;
+  const offset = key === 'outfeed' ? [-16, 10, 26] : key === 'hopper' ? [16, 12, 26] : [16, 12, 24];
+  camTween = null;
+  controls.enabled = true;
+  camera.position.set(pos.x + offset[0], pos.y + offset[1], pos.z + offset[2]);
+  controls.target.set(pos.x, pos.y, pos.z);
+  controls.update();
+  currentView = 'factory';
+  document.querySelectorAll('.view-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.view === 'factory');
+  });
+}
+
+questEls.btn?.addEventListener('click', () => {
+  stopTour();
+  if (quest.state === 'idle') {
+    flyTo('factory', 1.9);
+    questToast('点击厂区门口发光的工单牌，接取「金工件」试运行');
+  } else if (quest.state === 'active') {
+    const step = QUEST_STEPS[quest.done];
+    if (step) focusQuestTarget(step.key);
+    questToast(step?.hint || '');
+  } else {
+    flyTo('factory', 1.9);
+    questToast('试运行工单已完成 · 产线保持加急运转');
+  }
+});
+
+renderQuest();
 
 /* ------------------------------------------------------------------ */
 /* Resize                                                              */
@@ -530,6 +669,8 @@ function animate() {
   mall.update(time, dt, currentNight);
   river.update(time, dt, currentNight);
   mine.update(time, dt, currentNight);
+  shrine.update(time, dt, currentNight);
+  mineWalk.update(time, dt, currentNight);
   people.update(time, dt);
 
   if (camTween) {
@@ -606,5 +747,22 @@ window.__VALLEY__ = {
     skySunY: skyU.sunPosition.value.y,
   }),
   views: Object.keys(VIEWS),
-  parts: { environment, factory, cabin, mall, river, people, mine },
+  parts: { environment, factory, cabin, mall, river, people, mine, shrine, mineWalk },
+  quest: {
+    get state() {
+      return {
+        state: quest.state,
+        done: quest.done,
+        total: QUEST_STEPS.length,
+        steps: QUEST_STEPS.map((step, i) => ({ key: step.key, title: step.title, done: i < quest.done })),
+      };
+    },
+    start: () => handleQuestClick('order'),
+    click: (key) => handleQuestClick(key),
+    target: (key) => factory.questTargetPosition(key),
+    focus: (key) => focusQuestTarget(key),
+    get line() { return factory.lineStatus; },
+    get goldenReady() { return factory.goldenReady; },
+    setLineMode: (mode) => factory.setLineMode(mode),
+  },
 };

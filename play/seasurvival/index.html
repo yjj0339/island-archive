@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>海上生存 · SEA SURVIVAL : ABYSS PROTOCOL</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230a1820'/%3E%3Cpath d='M8 40c4 0 4 3 8 3s4-3 8-3 4 3 8 3 4-3 8-3 4 3 8 3 4-3 8-3' fill='none' stroke='%237fd4c1' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M20 34h24l-4-14H24z' fill='none' stroke='%23e8b06a' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <div id="grade"></div>
+  <div id="vignette"></div>
+  <div id="grain"></div>
+  <div id="underwaterTint"></div>
+  <div id="damageTint"></div>
+  <div id="flashTint"></div>
+  <div class="letterbox top"></div>
+  <div class="letterbox bottom"></div>
+
+  <div id="hud" class="hidden">
+    <div id="topbar">
+      <div id="clockbox">
+        <div id="dayline"><span id="dayNum">第 1 天</span><span id="dayPhase">清晨</span></div>
+        <div id="clock">07:00</div>
+        <div id="weather"><span class="w-ico" id="wIco"></span><span id="wName">晴</span></div>
+        <div id="seasonRow"><span id="seasonName">季风间隙</span><i id="windArrow">↑</i><span id="windVal">风 0.5</span></div>
+        <div id="warnRow" class="hidden"><span id="baroVal">气压 1013</span><i></i><span id="warnEta">风暴 --</span></div>
+        <div id="prepBox" class="hidden">
+          <div class="prep-h">风暴准备 <b id="prepScore">0/4</b></div>
+          <div class="prep-grid">
+            <div class="prep-i" data-k="sail"><i>R</i>收帆</div>
+            <div class="prep-i" data-k="reinforce"><i>K</i>加固</div>
+            <div class="prep-i" data-k="lights"><i>L</i>绑灯</div>
+            <div class="prep-i" data-k="water"><i>Y</i>备水</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="compass">
+        <div id="compassStrip"></div>
+        <div class="compassMark"></div>
+        <div id="compassDeg">N · 000°</div>
+        <div id="islandMark" class="hidden"><span>▲</span> 陆地</div>
+      </div>
+
+      <div id="objectives">
+        <h4>漂流目标</h4>
+        <ul id="objList"></ul>
+      </div>
+    </div>
+
+    <div id="vitals"></div>
+
+    <div id="bottomBar">
+      <div id="log"></div>
+      <div id="resourceStrip"></div>
+      <div id="hotbar"></div>
+    </div>
+
+    <div id="crosshair"><span></span><i></i></div>
+    <div id="prompt"></div>
+    <div id="modeTag" class="hidden"></div>
+    <div id="bossBar" class="hidden">
+      <div class="bb-top"><span id="bossName">深渊守望者</span><b id="bossState">甲壳闭合</b></div>
+      <div class="bb-track"><i id="bossFill"></i></div>
+    </div>
+    <div id="warn"></div>
+    <div id="stormWarn" class="hidden"><b>风暴逼近</b><span>收帆，抓住木筏。</span></div>
+    <div id="dayBanner" class="stamp"><b>第 1 天</b><span>清晨</span></div>
+    <div id="eventBanner" class="stamp event"><b></b><span></span></div>
+    <div id="toastWrap"></div>
+    <div id="vignetteLow"></div>
+  </div>
+
+  <div id="title" class="screen">
+    <div class="t-glow"></div>
+    <div class="t-kicker">S U R V I V A L &nbsp;·&nbsp; D E E P &nbsp; B L U E</div>
+    <h1>海上生存</h1>
+    <div class="t-en">SEA SURVIVAL <span>:</span> ABYSS PROTOCOL</div>
+    <p class="t-desc">木筏是唯一的陆地。<br>风暴会改写法线，深海会改写勇气。</p>
+    <div class="t-feats"><span>风暴季节</span><span>深海潜航</span><span>二层木筏</span><span>漂流日志</span></div>
+    <div class="t-btns">
+      <button id="btnContinue" class="btn primary hidden">继续航行</button>
+      <button id="btnNew" class="btn primary">开始漂流</button>
+      <button id="btnHelp" class="btn ghost">操作说明</button>
+    </div>
+    <div class="t-foot">戴耳机体验更佳 · 点击画面锁定视角 · J 漂流日志 · ESC 暂停</div>
+    <div class="t-version">BUILD 1.0 · STORM SEASON / DEEP DIVE / TWO-DECK RAFT</div>
+  </div>
+
+  <div id="intro" class="hidden">
+    <div class="intro-line" id="intro1">第 1 天 · 日出</div>
+    <div class="intro-line big" id="intro2">你醒来时，只剩下海。</div>
+    <div class="intro-line" id="intro3">打捞、净水、扩建。风暴季要来了。</div>
+  </div>
+
+  <div id="panelCraft" class="panel hidden">
+    <div class="panel-inner">
+      <header>
+        <div>
+          <h2>制造与科技</h2>
+          <p>研究点来自新资源的首次发现与样本分析</p>
+        </div>
+        <div class="rpBox"><span>研究点</span><b id="rpVal">0</b><i id="tierVal">T0</i></div>
+        <button class="close" data-close="craft">✕</button>
+      </header>
+      <nav id="craftTabs"></nav>
+      <div id="craftGrid"></div>
+      <footer>按 <b>C</b> 关闭 · 建造物需在木筏上按 <b>B</b> 选择位置</footer>
+    </div>
+  </div>
+
+  <div id="panelBuild" class="panel hidden">
+    <div class="panel-inner narrow">
+      <header>
+        <div>
+          <h2>木筏建造</h2>
+          <p>选择结构后关闭面板，在木筏网格上放置</p>
+        </div>
+        <button class="close" data-close="build">✕</button>
+      </header>
+      <div id="buildGrid"></div>
+      <footer>按 <b>B</b> 关闭 · 左键放置 · 右键取消 · 基础地板可向四周自由扩建</footer>
+    </div>
+  </div>
+
+  <div id="panelHelp" class="panel hidden">
+    <div class="panel-inner narrow">
+      <header>
+        <div><h2>操作手册</h2><p>第一人称海上生存</p></div>
+        <button class="close" data-close="help">✕</button>
+      </header>
+      <div class="helpGrid">
+        <div><b>W A S D</b><span>在木筏 / 岛屿上移动，水中游泳</span></div>
+        <div><b>鼠标</b><span>转动视角（点击画面锁定）</span></div>
+        <div><b>左键 / 按住</b><span>抛出钩索 · 长矛突刺 · 抛竿钓鱼 · 建造放置</span></div>
+        <div><b>E</b><span>互动：饮水、收水、烹饪、研究、掌舵、采集、登岛</span></div>
+        <div><b>F</b><span>跳入海中潜水 / 浮出水面</span></div>
+        <div><b>1 2 3</b><span>切换钩索 / 长矛 / 鱼竿</span></div>
+        <div><b>B</b><span>建造模式</span></div>
+        <div><b>C / Tab</b><span>制造与科技树</span></div>
+        <div><b>R</b><span>升帆 / 收帆（需要船帆）</span></div>
+        <div><b>← →</b><span>航行时转舵（需要舵轮）</span></div>
+        <div><b>Shift</b><span>疾跑（消耗体力）· 水下下潜</span></div>
+        <div><b>Space</b><span>二层甲板攀爬 / 下到主甲板 · 水下上浮</span></div>
+        <div><b>J</b><span>漂流日志：主线与拾获的纸页</span></div>
+        <div><b>ESC</b><span>暂停</span></div>
+      </div>
+      <footer>提示：口渴比饥饿更致命。风暴季浪高流急，12 米以下开始出现水压伤害。</footer>
+    </div>
+  </div>
+
+  <div id="panelPause" class="panel hidden">
+    <div class="panel-inner tiny">
+      <header><div><h2>暂停</h2><p>海面不会等你</p></div></header>
+      <div class="pauseBtns">
+        <button id="btnResume" class="btn primary">继续</button>
+        <button id="btnPauseHelp" class="btn ghost">操作说明</button>
+        <button id="btnPauseSave" class="btn ghost">保存进度</button>
+        <button id="btnRestart" class="btn ghost danger">重新开始</button>
+      </div>
+      <footer>进度每 20 秒自动保存</footer>
+    </div>
+  </div>
+
+  <div id="panelJournal" class="panel hidden">
+    <div class="panel-inner narrow">
+      <header>
+        <div><h2>漂流日志</h2><p>随天数推进的记录，以及从箱子里拾获的纸页</p></div>
+        <button class="close" data-close="journal">✕</button>
+      </header>
+      <div id="journalBody" class="journalBody"></div>
+      <footer>按 <b>J</b> 关闭 · 日志会随生存天数自动推进</footer>
+    </div>
+  </div>
+
+  <div id="fishing" class="mini hidden">
+    <div class="mini-title">收 线</div>
+    <div class="fishbar">
+      <div class="fishzone" id="fishZone"></div>
+      <div class="fishmark" id="fishMark"></div>
+    </div>
+    <div class="mini-hint">在命中区点击左键收线 · <span id="fishHits">0 / 3</span></div>
+    <div class="mini-timer"><i id="fishTimer"></i></div>
+  </div>
+
+  <div id="death" class="screen hidden">
+    <div class="d-kicker">T H E &nbsp; S E A &nbsp; K E E P S &nbsp; I T S &nbsp; O W N</div>
+    <h2>你没能撑过去</h2>
+    <p id="deathStats"></p>
+    <button id="btnRespawn" class="btn primary">重新漂流</button>
+  </div>
+
+  <div id="loading">
+    <div class="ld-ring"></div>
+    <div class="ld-title">正在生成海洋</div>
+    <div class="ld-sub">PROCEDURAL OCEAN · WIND · CURRENT</div>
+  </div>
+</div>
+
+<script src="js/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/models.js"></script>
+<script src="js/game.js"></script>
+<script src="js/systems.js"></script>
+<script src="js/systems2.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

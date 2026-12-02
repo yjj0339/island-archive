@@ -32,6 +32,7 @@
   let clickBuf = null;
   let nextTick = 0;
   let nextGull = 0;
+  let nextBell = 0;
   let mood = 2;
   let muted = false;
   let started = false;
@@ -156,6 +157,21 @@
     }
   }
 
+  function bell(t) {
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(988, t);
+    o.frequency.exponentialRampToValueAtTime(740, t + 0.35);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.08, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    o.connect(g);
+    g.connect(master);
+    o.start(t);
+    o.stop(t + 0.75);
+  }
+
   api.start = function () {
     if (ctx) {
       if (ctx.state === 'suspended') ctx.resume();
@@ -229,6 +245,7 @@
       api.started = true;
       nextTick = ctx.currentTime + 0.12;
       nextGull = ctx.currentTime + 3 + Math.random() * 5;
+      nextBell = ctx.currentTime + 8 + Math.random() * 6;
       emit();
     } catch (e) {
       void e;
@@ -297,6 +314,10 @@
     if (now > nextGull) {
       if (!muted && (mood !== 3 || Math.random() < 0.32)) gull(now + 0.06);
       nextGull = now + (mood === 3 ? 13 : 6.5) + Math.random() * 9;
+    }
+    if (!muted && playing && sp > 0.35 && now > nextBell) {
+      bell(now + 0.02);
+      nextBell = now + 5 + Math.random() * 10;
     }
     void dt;
   };

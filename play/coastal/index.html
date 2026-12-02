@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f6ead4" />
+  <title>海岸游乐场 · Coastal Island</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6ead4'/%3E%3Ccircle cx='16' cy='12' r='4.6' fill='none' stroke='%23c3613f' stroke-width='1.7'/%3E%3Cpath d='M4 24c2.4 0 2.4 2 4.8 2s2.4-2 4.8-2 2.4 2 4.8 2 2.4-2 4.8-2 2.4 2 4.8 2' fill='none' stroke='%232f6f70' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="lobby.css" />
+</head>
+<body>
+  <canvas id="islandCanvas" aria-label="一座可以走动的海岸小岛，岛上分布着泳池、环礁、海岸、单车、风筝滩，以及潮汐板与成就石阵。"></canvas>
+  <div class="sea-grain" aria-hidden="true"></div>
+  <div class="sea-vignette" aria-hidden="true"></div>
+
+  <header class="hud-top">
+    <a class="brand" href="./index.html" aria-label="海岸游乐场首页">
+      <span class="brand-mark" aria-hidden="true"><i></i></span>
+      <span class="brand-copy">
+        <b>COASTAL</b>
+        <em>PLAYGROUND</em>
+      </span>
+    </a>
+    <p class="island-title">ISLA PLAYGROUND<span>五处海风 · 一座小岛</span></p>
+    <div class="hud-cluster">
+      <button class="chip chip-time" id="clockChip" type="button" title="点击让时间前进 3 小时">
+        <span class="chip-kicker" id="clockPhase">晨光</span>
+        <b id="clockTime">09:20</b>
+        <i>+3h</i>
+      </button>
+      <button class="chip chip-weather" id="weatherChip" type="button" title="点击切换天气">
+        <span class="weather-mark" id="weatherMark" aria-hidden="true"></span>
+        <b id="weatherName">微风</b>
+      </button>
+      <span class="save-pill">LOCAL SAVE</span>
+    </div>
+  </header>
+
+  <aside class="stats-rail" id="statsRail" aria-label="总进度"></aside>
+
+  <div class="spots" id="spots" aria-label="岛上的地点"></div>
+
+  <div class="near-prompt" id="nearPrompt" hidden>
+    <div class="near-copy">
+      <span id="nearKicker">NEARBY</span>
+      <b id="nearTitle">泳池</b>
+      <em id="nearMeta">0/3 关 · ★ 0/9</em>
+    </div>
+    <button class="near-go" id="nearGo" type="button">进入</button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <nav class="dock" aria-label="岛屿快捷入口">
+    <button class="dock-btn" type="button" data-panel="overview">
+      <span class="dock-icon dock-icon-list" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>目录</span>
+    </button>
+    <button class="dock-btn" type="button" data-panel="daily">
+      <span class="dock-icon dock-icon-shell" aria-hidden="true"></span>
+      <span>潮汐板</span>
+      <b id="dockDaily">0/5</b>
+    </button>
+    <button class="dock-btn" type="button" data-panel="ach">
+      <span class="dock-icon dock-icon-stone" aria-hidden="true"></span>
+      <span>石阵</span>
+      <b id="dockAch">0/7</b>
+    </button>
+    <span class="dock-hint" id="dockHint">拖动小岛移动 · 走近地点进入</span>
+  </nav>
+
+  <div class="sheet" id="panelModal" hidden>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <button class="sheet-close" id="sheetClose" type="button" aria-label="关闭">×</button>
+      <p class="sheet-kicker" id="sheetKicker">ISLAND NOTES</p>
+      <h2 class="sheet-title" id="sheetTitle">岛上目录</h2>
+      <div class="sheet-body" id="sheetBody"></div>
+    </div>
+  </div>
+
+  <div class="kite-layer" id="kiteModal" hidden>
+    <canvas id="kiteCanvas" aria-label="沙滩风筝小游戏：拖动引线，接住飘过的彩带。"></canvas>
+    <header class="kite-hud">
+      <div class="kite-stat"><span>TIME</span><b id="kiteTime">45</b></div>
+      <div class="kite-stat"><span>RIBBONS</span><b id="kiteScore">0</b></div>
+      <div class="kite-stat"><span>BEST</span><b id="kiteBest">--</b></div>
+      <div class="kite-stat kite-goal"><span>TODAY</span><b id="kiteGoal">0/6</b></div>
+      <button class="kite-exit" id="kiteExit" type="button">收线回岛</button>
+    </header>
+    <div class="kite-start" id="kiteStart">
+      <p class="sheet-kicker">BEACH KITE · NO FAIL, JUST WIND</p>
+      <h2>把风筝放起来。</h2>
+      <p>按住并拖动来引线。海风会把彩带吹过天空，靠近就会自动接住。没有倒计时压力，只有这一阵风。</p>
+      <button class="kite-begin" id="kiteBegin" type="button">借风起飞</button>
+    </div>
+    <div class="kite-end" id="kiteEnd" hidden>
+      <p class="sheet-kicker">FLIGHT LOG</p>
+      <h2 id="kiteEndTitle">今天飞得不错。</h2>
+      <div class="kite-end-row">
+        <b id="kiteEndScore">0</b>
+        <div>
+          <p class="kite-end-best" id="kiteEndBest">BEST --</p>
+          <p class="kite-end-note" id="kiteEndNote">今日目标 0/6 条彩带</p>
+        </div>
+      </div>
+      <div class="kite-end-actions">
+        <button class="kite-begin is-ghost" id="kiteAgain" type="button">再飞一次</button>
+        <button class="kite-begin" id="kiteDone" type="button">回到小岛</button>
+      </div>
+    </div>
+    <p class="kite-tip" id="kiteTip">按住拖动 · 接住彩带</p>
+  </div>
+
+  <script src="shared/playground.js"></script>
+  <script src="island-art.js"></script>
+  <script src="lobby.js"></script>
+  <script src="kite.js"></script>
+</body>
+</html>

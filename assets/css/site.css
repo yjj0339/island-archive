@@ -592,3 +592,31 @@ ul{padding:0;list-style:none}
   *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
   .js .reveal{opacity:1;transform:none}
 }
+
+/* Coastal playground independent entry */
+.lobby-entry{padding:clamp(36px,5vw,64px) var(--pad) 0}
+.lobby-card{
+  display:grid;grid-template-columns:1.12fr .88fr;align-items:stretch;
+  max-width:1360px;margin:0 auto;overflow:hidden;text-decoration:none;color:inherit;
+  border:1px solid var(--line);border-radius:calc(var(--radius) + 6px);
+  background:linear-gradient(120deg,var(--surface-2),var(--ink-2));
+  box-shadow:0 24px 60px rgba(0,0,0,.32);
+  transition:transform .5s var(--ease),border-color .5s var(--ease)
+}
+.lobby-card:hover{transform:translateY(-3px);border-color:rgba(232,176,106,.42)}
+.lobby-media{margin:0;min-height:280px;overflow:hidden}
+.lobby-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .8s var(--ease)}
+.lobby-card:hover .lobby-media img{transform:scale(1.035)}
+.lobby-copy{display:flex;flex-direction:column;justify-content:center;gap:14px;padding:clamp(24px,3.4vw,48px)}
+.lobby-copy .eyebrow{margin:0}
+.lobby-copy h2{margin:0;font-family:var(--serif);font-weight:600;font-size:clamp(30px,3.4vw,46px);letter-spacing:.02em}
+.lobby-copy p:not(.eyebrow){margin:0;color:var(--muted);line-height:1.85;font-size:15px}
+.lobby-cta{display:inline-flex;align-items:center;gap:9px;margin-top:4px;color:var(--sand);font-weight:600;letter-spacing:.05em}
+.lobby-cta span{transition:transform .4s var(--ease)}
+.lobby-card:hover .lobby-cta span{transform:translate(3px,-3px)}
+@media (max-width:760px){
+  .lobby-entry{padding:28px var(--pad) 0}
+  .lobby-card{grid-template-columns:1fr}
+  .lobby-media{min-height:200px;aspect-ratio:16/10}
+  .lobby-copy{padding:22px 20px 26px}
+}

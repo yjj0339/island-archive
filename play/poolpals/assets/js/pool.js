@@ -632,7 +632,7 @@
       splash.visible = false;
       splash.renderOrder = 6;
       scene.add(splash);
-      balls.push({ mesh: ballMesh, splash: splash, active: false, splashed: false, x: 0, z: 0, start: 0, splashStart: 0, phase: 0 });
+      balls.push({ mesh: ballMesh, splash: splash, active: false, splashed: false, x: 0, z: 0, start: 0, splashStart: 0, phase: 0, bounce: false, bounceStart: 0, x0: 0, z0: 0 });
     }
 
     function emitRipple(x, z, strength) {
@@ -1008,7 +1008,11 @@
         baseScale: group.scale.x,
         phase: index * 1.7,
         currentScale: 1,
-        targetScale: 1
+        targetScale: 1,
+        knock: 0,
+        knockVel: 0,
+        knockX: 0,
+        knockZ: 0
       };
     });
 
@@ -1078,9 +1082,586 @@
     highlightGroup.position.set(layout.duck[0], 0.21, layout.duck[1]);
     scene.add(highlightGroup);
 
+    /* ---------------------------------------------------------------
+       Pool Hoops — steer a pal, chase squeaky pickups, shoot the hoop
+       --------------------------------------------------------------- */
+    var GAME_TIME = 60;
+    var GAME_RANGE = 4.4;
+    var game = {
+      active: false,
+      over: false,
+      score: 0,
+      best: 0,
+      timeLeft: GAME_TIME,
+      round: 0,
+      shots: 0,
+      made: 0,
+      combo: 0,
+      cooldown: 0,
+      hitStop: 0,
+      warning: false,
+      moveX: 0,
+      moveZ: 0,
+      vx: 0,
+      vz: 0,
+      autoBefore: true,
+      clock: 0,
+      rippleClock: 0,
+      hoopSpawn: 1,
+      hoopFlash: 0,
+      hoopRespawn: 0,
+      hoop: null,
+      shot: null,
+      pickup: null,
+      pickupTimer: 1.4,
+      level: 0,
+      target: 14,
+      cfg: { time: GAME_TIME, target: 14, drift: 0, lanes: false, obstacles: false },
+      bumpCd: 0
+    };
+
+    /* ---- level dressing: neon lane lines + drifting buoys ---- */
+    var laneLines = new THREE.Group();
+    laneLines.visible = false;
+    scene.add(laneLines);
+    [-1.92, 1.92].forEach(function (lx) {
+      var strip = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.05, 5.7),
+        new THREE.MeshBasicMaterial({
+          color: 0x7df0ff, transparent: true, opacity: 0.52, depthWrite: false,
+          blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+        })
+      );
+      strip.rotation.x = -Math.PI / 2;
+      strip.position.set(lx, 0.208, 0);
+      strip.renderOrder = 5;
+      laneLines.add(strip);
+      for (var di = 0; di < 7; di += 1) {
+        var dash = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.13, 0.34),
+          new THREE.MeshBasicMaterial({
+            color: 0xd6fbff, transparent: true, opacity: 0.72, depthWrite: false,
+            blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+          })
+        );
+        dash.rotation.x = -Math.PI / 2;
+        dash.position.set(lx, 0.212, -2.4 + di * 0.8);
+        dash.renderOrder = 6;
+        laneLines.add(dash);
+      }
+    });
+    var hazards = [];
+    function addHazard(x, z, phase, color) {
+      var buoy = new THREE.Group();
+      var ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.19, 0.06, 10, 26),
+        new THREE.MeshStandardMaterial({ color: color, roughness: 0.3, metalness: 0.15, emissive: color, emissiveIntensity: 0.55 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      buoy.add(ring);
+      var pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.026, 0.034, 0.4, 8),
+        new THREE.MeshStandardMaterial({ color: color, roughness: 0.4, emissive: color, emissiveIntensity: 0.8 })
+      );
+      pole.position.y = 0.2;
+      buoy.add(pole);
+      var cap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xf4feff })
+      );
+      cap.position.y = 0.42;
+      buoy.add(cap);
+      var glow = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.9, 0.9),
+        new THREE.MeshBasicMaterial({
+          map: glowTex, transparent: true, opacity: 0.34, depthWrite: false,
+          blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+        })
+      );
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.y = -0.2;
+      buoy.add(glow);
+      buoy.position.set(x, 0.24, z);
+      buoy.visible = false;
+      scene.add(buoy);
+      hazards.push({ group: buoy, x: x, z: z, phase: phase, glow: glow });
+    }
+    addHazard(-1.55, 1.12, 0.0, 0xff7fb6);
+    addHazard(1.62, -1.02, 2.1, 0x5dc7ff);
+    addHazard(-1.48, -1.18, 4.2, 0xffd447);
+
+    function gclamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+    function notifyGame(type, data) {
+      if (!options.onGame) return;
+      try { options.onGame(Object.assign({ type: type }, data || {})); } catch (err) {}
+    }
+
+    var hoopGroup = new THREE.Group();
+    hoopGroup.visible = false;
+    scene.add(hoopGroup);
+
+    var hoopMat = new THREE.MeshStandardMaterial({
+      color: 0xff7f6a, roughness: 0.32, metalness: 0.16,
+      emissive: 0x5b160e, emissiveIntensity: 0.5,
+      envMapIntensity: 0.9
+    });
+    var hoopRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.062, 12, 64), hoopMat);
+    hoopRing.rotation.x = Math.PI / 2;
+    hoopRing.position.y = 1.12;
+    hoopRing.castShadow = true;
+    hoopGroup.add(hoopRing);
+
+    var hoopInner = new THREE.Mesh(
+      new THREE.TorusGeometry(0.5, 0.012, 8, 64),
+      new THREE.MeshBasicMaterial({
+        color: 0xfff1cf, transparent: true, opacity: 0.92,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      })
+    );
+    hoopInner.rotation.x = Math.PI / 2;
+    hoopInner.position.y = 1.13;
+    hoopGroup.add(hoopInner);
+
+    (function buildNet() {
+      var pts = [];
+      var i, a, x1, z1, x2, z2;
+      for (i = 0; i < 12; i += 1) {
+        a = (i / 12) * Math.PI * 2;
+        x1 = Math.cos(a) * 0.5; z1 = Math.sin(a) * 0.5;
+        x2 = Math.cos(a) * 0.22; z2 = Math.sin(a) * 0.22;
+        pts.push(x1, 1.1, z1, x2, 0.6, z2);
+        pts.push(
+          Math.cos(a) * 0.5, 0.98, Math.sin(a) * 0.5,
+          Math.cos(a + 0.52) * 0.42, 0.86, Math.sin(a + 0.52) * 0.42
+        );
+      }
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      hoopGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({
+        color: 0xfff6e3, transparent: true, opacity: 0.6
+      })));
+    })();
+
+    var hoopGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 2.6),
+      new THREE.MeshBasicMaterial({
+        map: glowTex, transparent: true, opacity: 0.34, depthWrite: false,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+      })
+    );
+    hoopGlow.rotation.x = -Math.PI / 2;
+    hoopGlow.position.y = 0.204;
+    hoopGlow.renderOrder = 5;
+    hoopGroup.add(hoopGlow);
+
+    var rangeRing = new THREE.Mesh(
+      new THREE.RingGeometry(GAME_RANGE - 0.06, GAME_RANGE, 72),
+      new THREE.MeshBasicMaterial({
+        color: 0xfff1c8, transparent: true, opacity: 0.14, depthWrite: false,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+      })
+    );
+    rangeRing.rotation.x = -Math.PI / 2;
+    rangeRing.position.y = 0.203;
+    rangeRing.renderOrder = 5;
+    hoopGroup.add(rangeRing);
+
+    var shotMesh = new THREE.Mesh(ballGeo, ballMat);
+    shotMesh.visible = false;
+    shotMesh.castShadow = true;
+    scene.add(shotMesh);
+
+    var pickupGroup = new THREE.Group();
+    pickupGroup.visible = false;
+    scene.add(pickupGroup);
+    var pickupRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.21, 0.058, 10, 28),
+      new THREE.MeshStandardMaterial({
+        color: 0xffd447, roughness: 0.34, metalness: 0.1,
+        emissive: 0x6b4a00, emissiveIntensity: 0.6
+      })
+    );
+    pickupGroup.add(pickupRing);
+    var pickupGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 1.5),
+      new THREE.MeshBasicMaterial({
+        map: glowTex, transparent: true, opacity: 0.5, depthWrite: false,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+      })
+    );
+    pickupGlow.rotation.x = -Math.PI / 2;
+    pickupGlow.position.y = -0.12;
+    pickupGlow.renderOrder = 5;
+    pickupGroup.add(pickupGlow);
+
+    var pickupState = null;
+
+    function spawnHoop() {
+      var t = toys[selectedId];
+      var hx = 0;
+      var hz = 0;
+      var tries = 0;
+      do {
+        hx = (Math.random() * 2 - 1) * 3.15;
+        hz = (Math.random() * 2 - 1) * 1.95;
+        tries += 1;
+      } while (t && Math.sqrt(Math.pow(hx - t.group.position.x, 2) + Math.pow(hz - t.group.position.z, 2)) < 2.15 && tries < 24);
+      hoopGroup.position.set(hx, 0, hz);
+      hoopGroup.visible = true;
+      hoopGroup.scale.setScalar(0.01);
+      game.hoop = { x: hx, z: hz, r: 0.56 };
+      game.hoopBaseX = hx;
+      game.hoopSpawn = 0;
+      game.hoopFlash = 0;
+    }
+
+    function spawnPickup(instant) {
+      var px = 0;
+      var pz = 0;
+      var t = toys[selectedId];
+      var tries = 0;
+      var okPos = false;
+      do {
+        px = (Math.random() * 2 - 1) * 3.1;
+        pz = (Math.random() * 2 - 1) * 1.9;
+        tries += 1;
+        var toyDist = t ? Math.sqrt(Math.pow(px - t.group.position.x, 2) + Math.pow(pz - t.group.position.z, 2)) : 99;
+        var hoopDist = game.hoop ? Math.sqrt(Math.pow(px - game.hoop.x, 2) + Math.pow(pz - game.hoop.z, 2)) : 99;
+        okPos = toyDist >= 1.55 && hoopDist >= 1.6;
+      } while (!okPos && tries < 24);
+      pickupState = { x: px, z: pz, born: game.clock };
+      pickupGroup.position.set(px, 0.42, pz);
+      pickupGroup.visible = true;
+      pickupGroup.scale.setScalar(instant ? 0.01 : 0.01);
+      game.pickup = pickupState;
+    }
+
+    function startGame(levelCfg) {
+      if (game.active) return null;
+      var cfg = levelCfg || {};
+      game.cfg = {
+        time: cfg.time || GAME_TIME,
+        target: cfg.target || 14,
+        drift: cfg.drift || 0,
+        lanes: !!cfg.lanes,
+        obstacles: !!cfg.obstacles
+      };
+      game.level = cfg.level || 0;
+      game.target = game.cfg.target;
+      game.best = cfg.best || 0;
+      game.active = true;
+      game.over = false;
+      game.score = 0;
+      game.timeLeft = game.cfg.time;
+      game.round += 1;
+      laneLines.visible = game.cfg.lanes;
+      hazards.forEach(function (h) { h.group.visible = game.cfg.obstacles; });
+      game.shots = 0;
+      game.made = 0;
+      game.combo = 0;
+      game.cooldown = 0;
+      game.hitStop = 0;
+      game.warning = false;
+      game.moveX = 0;
+      game.moveZ = 0;
+      game.vx = 0;
+      game.vz = 0;
+      game.clock = 0;
+      game.rippleClock = 0;
+      game.shot = null;
+      game.hoopRespawn = 0;
+      shotMesh.visible = false;
+      var t = toys[selectedId];
+      if (t) {
+        t.group.position.set(-0.9, t.baseY, 0.55);
+        t.extraRotY = 0;
+        t.gameTiltX = 0;
+        t.gameTiltZ = 0;
+      }
+      game.autoBefore = autoRotate;
+      autoRotate = false;
+      radiusGoal = 10.4;
+      goal.phi = 0.98;
+      target.set(0, 0.55, 0);
+      spawnHoop();
+      spawnPickup(false);
+      game.pickupTimer = 1.8;
+      notifyGame('start', { round: game.round, time: GAME_TIME });
+      return gameState();
+    }
+
+    function endGame() {
+      if (!game.active) return;
+      game.active = false;
+      game.over = true;
+      game.moveX = 0;
+      game.moveZ = 0;
+      game.vx = 0;
+      game.vz = 0;
+      hoopGroup.visible = false;
+      pickupGroup.visible = false;
+      shotMesh.visible = false;
+      game.hoop = null;
+      game.pickup = null;
+      pickupState = null;
+      game.shot = null;
+      laneLines.visible = false;
+      hazards.forEach(function (h) { h.group.visible = false; });
+      if (game.score > game.best) game.best = game.score;
+      autoRotate = game.autoBefore;
+      radiusGoal = 12.2;
+      goal.phi = 0.86;
+      target.set(0, 0.62, 0);
+      notifyGame('end', {
+        round: game.round,
+        score: game.score,
+        best: game.best,
+        shots: game.shots,
+        made: game.made,
+        level: game.level,
+        target: game.target
+      });
+    }
+
+    function shoot() {
+      if (!game.active || game.over) return { ok: false, reason: 'idle' };
+      if (game.cooldown > 0 || game.shot) return { ok: false, reason: 'cool' };
+      var t = toys[selectedId];
+      if (!t || !game.hoop) return { ok: false, reason: 'idle' };
+      var dx = game.hoop.x - t.group.position.x;
+      var dz = game.hoop.z - t.group.position.z;
+      var dist = Math.sqrt(dx * dx + dz * dz);
+      if (dist > GAME_RANGE) {
+        game.cooldown = 0.3;
+        notifyGame('far', { dist: dist });
+        return { ok: false, reason: 'far', dist: dist };
+      }
+      game.shots += 1;
+      game.cooldown = 0.58;
+      var speed = Math.sqrt(game.vx * game.vx + game.vz * game.vz);
+      var acc = gclamp(0.94 - dist * 0.088 - speed * 0.1, 0.34, 0.96);
+      var spread = (1 - acc) * 0.98;
+      var ox = (Math.random() * 2 - 1) * spread;
+      var oz = (Math.random() * 2 - 1) * spread;
+      var from = { x: t.group.position.x, y: t.baseY + 0.2, z: t.group.position.z };
+      var to = { x: game.hoop.x + ox, y: 1.1, z: game.hoop.z + oz };
+      game.shot = {
+        t: 0,
+        dur: 0.62,
+        from: from,
+        to: to,
+        offset: Math.sqrt(ox * ox + oz * oz),
+        scored: false,
+        resolved: false,
+        hoopX: game.hoop.x,
+        hoopZ: game.hoop.z
+      };
+      shotMesh.visible = true;
+      shotMesh.position.set(from.x, from.y, from.z);
+      shotMesh.scale.setScalar(1);
+      return { ok: true };
+    }
+
+    function setGameMove(x, z) {
+      game.moveX = gclamp(x || 0, -1, 1);
+      game.moveZ = gclamp(z || 0, -1, 1);
+      if (Math.abs(game.moveX) < 0.08) game.moveX = 0;
+      if (Math.abs(game.moveZ) < 0.08) game.moveZ = 0;
+    }
+
+    function gameState() {
+      var t = toys[selectedId];
+      return {
+        active: game.active,
+        over: game.over,
+        score: game.score,
+        best: game.best,
+        timeLeft: game.timeLeft,
+        round: game.round,
+        level: game.level,
+        target: game.target,
+        timeMax: game.cfg.time,
+        shots: game.shots,
+        made: game.made,
+        combo: game.combo,
+        cooldown: game.cooldown,
+        range: GAME_RANGE,
+        hoop: game.hoop ? { x: game.hoop.x, z: game.hoop.z } : null,
+        toy: t ? { x: t.group.position.x, z: t.group.position.z } : null
+      };
+    }
+
+    function updateGame(dt) {
+      if (!game.active) return;
+      game.clock += dt;
+      if (game.hitStop > 0) game.hitStop = Math.max(0, game.hitStop - dt);
+      var gdt = game.hitStop > 0 ? 0 : dt;
+      var t = toys[selectedId];
+
+      if (game.hoop && game.cfg.drift > 0 && hoopGroup.visible) {
+        game.hoop.x = gclamp(game.hoopBaseX + Math.sin(game.clock * 0.82) * game.cfg.drift, -3.15, 3.15);
+        hoopGroup.position.x = game.hoop.x;
+      }
+      game.bumpCd = Math.max(0, game.bumpCd - dt);
+      hazards.forEach(function (hz) {
+        if (!game.cfg.obstacles || !hz.group.visible) return;
+        hz.group.position.y = 0.24 + Math.sin(game.clock * 2.0 + hz.phase) * 0.035;
+        hz.group.rotation.y = game.clock * 0.55 + hz.phase;
+        hz.glow.material.opacity = 0.28 + Math.sin(game.clock * 3.0 + hz.phase) * 0.08;
+        if (!t || game.bumpCd > 0) return;
+        var hdx = t.group.position.x - hz.x;
+        var hdz = t.group.position.z - hz.z;
+        var hd = Math.sqrt(hdx * hdx + hdz * hdz);
+        if (hd < 0.56 && hd > 0.001) {
+          t.group.position.x = gclamp(hz.x + (hdx / hd) * 0.58, -3.86, 3.86);
+          t.group.position.z = gclamp(hz.z + (hdz / hd) * 0.58, -2.48, 2.48);
+          game.vx += (hdx / hd) * 1.2;
+          game.vz += (hdz / hd) * 1.2;
+          game.bumpCd = 0.5;
+          emitRipple(hz.x, hz.z, 0.7);
+          notifyGame('bump', {});
+        }
+      });
+
+      if (t) {
+        var k = Math.min(1, dt * 8);
+        game.vx += (game.moveX * 2.9 - game.vx) * k;
+        game.vz += (game.moveZ * 2.9 - game.vz) * k;
+        if (gdt > 0) {
+          t.group.position.x = gclamp(t.group.position.x + game.vx * gdt, -3.86, 3.86);
+          t.group.position.z = gclamp(t.group.position.z + game.vz * gdt, -2.48, 2.48);
+        }
+        var heading = Math.atan2(game.vx, game.vz);
+        t.extraRotY = (t.extraRotY || 0) + (heading - (t.extraRotY || 0)) * Math.min(1, dt * 5);
+        t.gameTiltX = (t.gameTiltX || 0) + (-game.vz * 0.07 - (t.gameTiltX || 0)) * Math.min(1, dt * 6);
+        t.gameTiltZ = (t.gameTiltZ || 0) + (game.vx * 0.085 - (t.gameTiltZ || 0)) * Math.min(1, dt * 6);
+        game.rippleClock += dt;
+        var speed = Math.sqrt(game.vx * game.vx + game.vz * game.vz);
+        if (speed > 0.25 && game.rippleClock > 0.17) {
+          game.rippleClock = 0;
+          emitRipple(t.group.position.x, t.group.position.z, 0.55);
+        }
+        target.x += (t.group.position.x * 0.62 - target.x) * Math.min(1, dt * 2.4);
+        target.z += (t.group.position.z * 0.62 - target.z) * Math.min(1, dt * 2.4);
+      }
+
+      game.cooldown = Math.max(0, game.cooldown - dt);
+      game.hoopSpawn = Math.min(1, game.hoopSpawn + dt * 5);
+      game.hoopFlash = Math.max(0, game.hoopFlash - dt * 3.2);
+
+      if (hoopGroup.visible) {
+        var hp = game.hoopSpawn;
+        var ease = 1 - Math.pow(1 - hp, 3);
+        var pulse = 1 + Math.sin(game.clock * 3.1) * 0.03 + game.hoopFlash * 0.16;
+        hoopGroup.scale.setScalar(ease * pulse);
+        hoopGroup.position.y = Math.sin(game.clock * 1.5) * 0.035;
+        hoopRing.rotation.z = game.clock * 0.55;
+        hoopInner.rotation.z = -game.clock * 0.8;
+        hoopMat.emissiveIntensity = 0.45 + game.hoopFlash * 2.4;
+        hoopGlow.material.opacity = 0.28 + Math.sin(game.clock * 2.2) * 0.07 + game.hoopFlash * 0.3;
+        rangeRing.material.opacity = 0.065 + Math.sin(game.clock * 1.4) * 0.02;
+      }
+      if (!game.hoop && game.hoopRespawn > 0) {
+        game.hoopRespawn -= dt;
+        if (game.hoopRespawn <= 0) spawnHoop();
+      }
+
+      if (pickupGroup.visible && pickupState) {
+        pickupGroup.position.y = 0.43 + Math.sin(game.clock * 2.4) * 0.05;
+        pickupGroup.rotation.y = game.clock * 1.8;
+        pickupRing.rotation.x = Math.PI * 0.5 + Math.sin(game.clock * 1.6) * 0.25;
+        pickupGlow.material.opacity = 0.42 + Math.sin(game.clock * 3.4) * 0.12;
+        if (t) {
+          var pdx = pickupState.x - t.group.position.x;
+          var pdz = pickupState.z - t.group.position.z;
+          if (pdx * pdx + pdz * pdz < 0.42) {
+            pickupState = null;
+            pickupGroup.visible = false;
+            game.pickup = null;
+            game.score += 1;
+            game.timeLeft = Math.min(99, game.timeLeft + 2);
+            game.hitStop = 0.03;
+            emitRipple(t.group.position.x, t.group.position.z, 0.8);
+            notifyGame('pickup', { points: 1 });
+            game.pickupTimer = 2.2 + Math.random() * 2.2;
+          }
+        }
+      } else if (game.active) {
+        game.pickupTimer -= dt;
+        if (game.pickupTimer <= 0) spawnPickup(false);
+      }
+
+      if (game.shot) {
+        var s = game.shot;
+        s.t += gdt;
+        var u = Math.min(1, s.t / s.dur);
+        var cx = (s.from.x + s.to.x) * 0.5;
+        var cz = (s.from.z + s.to.z) * 0.5;
+        var cy = Math.max(s.from.y, s.to.y) + 1.32;
+        var iu = 1 - u;
+        var bx = iu * iu * s.from.x + 2 * iu * u * cx + u * u * s.to.x;
+        var by = iu * iu * s.from.y + 2 * iu * u * cy + u * u * s.to.y;
+        var bz = iu * iu * s.from.z + 2 * iu * u * cz + u * u * s.to.z;
+        shotMesh.position.set(bx, by, bz);
+        shotMesh.rotation.x += dt * 8;
+        shotMesh.rotation.z += dt * 3;
+        if (!s.resolved && u > 0.78) {
+          s.resolved = true;
+          if (s.offset < 0.44) {
+            s.scored = true;
+            game.made += 1;
+            game.combo += 1;
+            var pts = 2 + (game.combo >= 3 ? 1 : 0);
+            game.score += pts;
+            game.hitStop = 0.075;
+            game.hoopFlash = 1;
+            game.hoop = null;
+            hoopGroup.visible = false;
+            game.hoopRespawn = 0.6;
+            emitRipple(s.hoopX, s.hoopZ, 1.8);
+            notifyGame('score', {
+              points: pts,
+              combo: game.combo,
+              perfect: s.offset < 0.2,
+              x: s.hoopX,
+              z: s.hoopZ
+            });
+          } else {
+            game.combo = 0;
+            emitRipple(s.hoopX + (Math.random() - 0.5) * 0.9, s.hoopZ + (Math.random() - 0.5) * 0.9, 0.9);
+            notifyGame('miss', { dist: s.offset });
+          }
+        }
+        if (u >= 1) {
+          shotMesh.visible = false;
+          game.shot = null;
+        }
+      }
+
+      if (!game.over) {
+        game.timeLeft -= gdt;
+        if (!game.warning && game.timeLeft <= 10) {
+          game.warning = true;
+          notifyGame('warning', { time: game.timeLeft });
+        }
+        if (game.timeLeft <= 0) {
+          game.timeLeft = 0;
+          endGame();
+        }
+      }
+    }
+
     function select(id) {
       if (!toys[id]) return;
+      var prev = toys[selectedId];
+      var wasPos = prev ? { x: prev.group.position.x, z: prev.group.position.z } : null;
       selectedId = id;
+      if (game.active && wasPos && toys[id]) {
+        toys[id].group.position.set(wasPos.x, toys[id].baseY, wasPos.z);
+        game.vx = 0;
+        game.vz = 0;
+      }
       Object.keys(toys).forEach(function (key) {
         toys[key].targetScale = key === id ? 1.18 : 0.9;
       });
@@ -1088,6 +1669,12 @@
       highlightGroup.position.x = p.x;
       highlightGroup.position.z = p.z;
       highlightGroup.visible = true;
+    }
+
+    function setLevelPreview(index) {
+      if (game.active) return;
+      laneLines.visible = index >= 1;
+      hazards.forEach(function (h) { h.group.visible = index >= 1; });
     }
 
     function setTheme(theme) {
@@ -1267,6 +1854,7 @@
       lastTime = now;
       if (!reduced) time += dt;
 
+      updateGame(dt);
       updateCamera(dt, false);
       waterUniforms.uTime.value = time;
       causticUniforms.uTime.value = time;
@@ -1298,10 +1886,20 @@
         }
         t.group.scale.setScalar(t.baseScale * t.currentScale * idleScale);
         var bob = Math.sin(time * 0.9 + t.phase) * 0.045;
-        t.group.position.y = t.baseY + bob + (id === selectedId ? 0.06 : 0) + (hoverId === id && id !== selectedId ? 0.03 : 0);
-        t.group.rotation.x = t.baseRotX + idleX;
-        t.group.rotation.z = t.baseRotZ + Math.sin(time * 0.62 + t.phase) * 0.05 + idleZ;
-        t.group.rotation.y = t.baseRotY + Math.sin(time * 0.22 + t.phase) * 0.16 + idleY;
+        // damped angular spring: the toy remembers the tilt, swings past rest, and settles back
+        var kdt = Math.min(dt, 0.033);
+        t.knockVel += (-t.knock * 26 - t.knockVel * 2.4) * kdt;
+        t.knock += t.knockVel * kdt;
+        if (t.knock > 0.95) { t.knock = 0.95; t.knockVel *= 0.5; }
+        else if (t.knock < -0.95) { t.knock = -0.95; t.knockVel *= 0.5; }
+        if (Math.abs(t.knock) < 0.001 && Math.abs(t.knockVel) < 0.01) {
+          t.knock = 0;
+          t.knockVel = 0;
+        }
+        t.group.position.y = t.baseY + bob + (id === selectedId ? 0.06 : 0) + (hoverId === id && id !== selectedId ? 0.03 : 0) + Math.abs(t.knock) * 0.06;
+        t.group.rotation.x = t.baseRotX + idleX + t.knock * 0.34 * t.knockZ + (t.gameTiltX || 0);
+        t.group.rotation.z = t.baseRotZ + Math.sin(time * 0.62 + t.phase) * 0.05 + idleZ - t.knock * 0.42 * t.knockX + (t.gameTiltZ || 0);
+        t.group.rotation.y = t.baseRotY + Math.sin(time * 0.22 + t.phase) * 0.16 + idleY + (t.extraRotY || 0);
         t.shadow.position.x = t.group.position.x;
         t.shadow.position.z = t.group.position.z;
         t.shadow.scale.setScalar(0.9 + t.currentScale * 0.22);
@@ -1362,17 +1960,53 @@
         } else {
           if (!bb.splashed) {
             bb.splashed = true;
-            emitRipple(bb.x, bb.z, 1);
+            var hitToy = toys[selectedId];
+            var hit = false;
+            if (hitToy) {
+              var hdx = bb.x - hitToy.group.position.x;
+              var hdz = bb.z - hitToy.group.position.z;
+              var hd = Math.sqrt(hdx * hdx + hdz * hdz);
+              if (hd < 0.48 + 0.28 * hitToy.currentScale) {
+                hit = true;
+                var hnx = hd > 0.001 ? hdx / hd : Math.cos(bb.phase);
+                var hnz = hd > 0.001 ? hdz / hd : Math.sin(bb.phase);
+                bb.bounce = true;
+                bb.bounceStart = time;
+                bb.x0 = Math.max(-3.8, Math.min(3.8, hitToy.group.position.x + hnx * 1.02));
+                bb.z0 = Math.max(-2.5, Math.min(2.5, hitToy.group.position.z + hnz * 1.02));
+                hitToy.knock = 0.45;
+                hitToy.knockVel = 2.6;
+                hitToy.knockX = hnx;
+                hitToy.knockZ = hnz;
+                emitRipple(bb.x, bb.z, 1.6);
+                if (options.onToyHit) options.onToyHit(selectedId);
+              }
+            }
+            if (!hit) emitRipple(bb.x, bb.z, 1);
             bb.splash.visible = true;
             bb.splash.position.x = bb.x;
             bb.splash.position.z = bb.z;
-            bb.splash.scale.setScalar(1);
+            bb.splash.scale.setScalar(hit ? 1.35 : 1);
             bb.splashStart = time;
           }
-          bb.mesh.position.x = bb.x;
-          bb.mesh.position.z = bb.z;
-          bb.mesh.position.y = 0.35 + Math.sin(time * 2.1 + bb.phase) * 0.018;
-          bb.mesh.rotation.x += dt * 0.5;
+          if (bb.bounce) {
+            var bAge = Math.min(1, (time - bb.bounceStart) / 0.52);
+            var be = 1 - Math.pow(1 - bAge, 3);
+            bb.mesh.position.x = bb.x + (bb.x0 - bb.x) * be;
+            bb.mesh.position.z = bb.z + (bb.z0 - bb.z) * be;
+            bb.mesh.position.y = 0.35 + Math.sin(bAge * Math.PI) * 0.24 + Math.sin(time * 2.1 + bb.phase) * 0.01;
+            bb.mesh.rotation.x += dt * 2.6;
+            if (bAge >= 1) {
+              bb.x = bb.x0;
+              bb.z = bb.z0;
+              bb.bounce = false;
+            }
+          } else {
+            bb.mesh.position.x = bb.x;
+            bb.mesh.position.z = bb.z;
+            bb.mesh.position.y = 0.35 + Math.sin(time * 2.1 + bb.phase) * 0.018;
+            bb.mesh.rotation.x += dt * 0.5;
+          }
           var sAge = time - bb.splashStart;
           bb.splash.scale.setScalar(1 + sAge * 3.1);
           bb.splash.material.opacity = Math.max(0, 0.5 - sAge * 0.5);
@@ -1427,7 +2061,18 @@
       reset: reset,
       diveIn: diveIn,
       throwBall: tossBall,
-      splashAt: emitRipple
+      splashAt: emitRipple,
+      toyKnock: function () {
+        var t = toys[selectedId];
+        return t ? { knock: t.knock, vel: t.knockVel, rotZ: t.group.rotation.z, x: t.group.position.x, z: t.group.position.z } : null;
+      },
+      startGame: startGame,
+      endGame: endGame,
+      setLevelPreview: setLevelPreview,
+      setGameMove: setGameMove,
+      shoot: shoot,
+      gameState: gameState,
+      debugSetScore: function (n) { game.score = Math.max(0, n | 0); }
     };
   }
 

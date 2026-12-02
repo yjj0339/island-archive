@@ -104,6 +104,13 @@ h1 .dot{color:var(--accent)}
 .status .sep{opacity:.38}
 .status.is-paused .led{background:#a39d93;box-shadow:0 0 0 3px rgba(36,31,29,.08);animation:none}
 .status.is-off .led{background:#b25b4c;box-shadow:0 0 0 3px rgba(178,91,76,.14);animation:none}
+.lobby-link{
+  display:inline-flex;align-items:center;margin:10px 0 0 10px;padding:7px 12px;border-radius:999px;
+  border:1px solid rgba(36,31,29,.2);background:rgba(251,241,224,.5);color:#17383a;
+  font:800 8px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.14em;text-decoration:none;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.lobby-link:hover{background:#17383a;color:#fbf1e0;border-color:#17383a}
 @keyframes pulse{
   0%,100%{box-shadow:0 0 0 3px rgba(18,162,166,.16)}
   50%{box-shadow:0 0 0 6px rgba(18,162,166,.05)}
@@ -388,12 +395,98 @@ body.is-night .chip.is-on{background:#12a2a6;color:#fff;border-color:#12a2a6}
   background:linear-gradient(180deg,rgba(9,22,38,.16),rgba(4,11,21,.3));
 }
 body.is-rain #nightRain{opacity:1}
+body.is-rain-heavy #nightRain{background:linear-gradient(180deg,rgba(9,22,38,.24),rgba(4,11,21,.42))}
 #rainFlash{
   position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;
   background:radial-gradient(120% 90% at 62% 24%,rgba(210,230,255,.72),rgba(160,200,255,.22) 45%,transparent 72%);
   transition:opacity .14s ease;
 }
 body.is-rain.is-flash #rainFlash{opacity:.42}
+body.is-rain-light.is-flash #rainFlash{opacity:.3}
+body.is-rain-heavy.is-flash #rainFlash{opacity:.58}
+
+body.is-morph #scene{cursor:ns-resize}
+
+/* ---------- mission + unified level select / result ---------- */
+.mission{
+  position:fixed;left:26px;bottom:104px;z-index:7;width:240px;
+  padding:11px 13px 12px;border:1px solid rgba(255,255,255,.22);border-radius:14px;
+  background:rgba(18,32,35,.42);color:#f6efe0;backdrop-filter:blur(14px);
+  box-shadow:0 16px 40px rgba(0,0,0,.2);
+}
+.mission[hidden]{display:none}
+.mission-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.mission-top span{font-size:8px;letter-spacing:.18em;font-weight:700;opacity:.66}
+.mission-top b{font-family:Georgia,serif;font-size:22px;line-height:1;font-variant-numeric:tabular-nums}
+.mission-tasks{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.mtask{
+  padding:3px 7px;border:1px solid rgba(255,255,255,.22);border-radius:999px;
+  font-size:8px;letter-spacing:.06em;opacity:.7;
+}
+.mtask.is-done{background:rgba(125,240,255,.18);border-color:rgba(125,240,255,.55);opacity:1;color:#bdf6ff}
+.mission-meter{height:3px;margin-top:8px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+.mission-meter i{display:block;height:100%;width:0%;border-radius:inherit;background:linear-gradient(90deg,#7df0ff,#12a2a6);transition:width .15s linear}
+
+.lv-overlay{
+  position:fixed;inset:0;z-index:100;pointer-events:auto;display:flex;align-items:center;justify-content:center;
+  padding:18px;background:rgba(8,20,24,.5);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.lv-overlay[hidden]{display:none}
+.lv-panel{
+  width:min(600px,100%);max-height:calc(100vh - 28px);overflow:auto;
+  padding:24px;border:2px solid #17383a;border-radius:20px;
+  background:#fbf1e0;color:#17383a;box-shadow:0 30px 74px rgba(0,10,12,.5);
+}
+.lv-back{
+  display:inline-flex;align-items:center;margin:0 0 10px;padding-bottom:4px;
+  border-bottom:1px solid rgba(18,120,127,.35);color:#12787f;text-decoration:none;
+  font:800 8px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.14em;
+}
+.lv-back:hover{color:#b5523f;border-color:rgba(181,82,63,.45)}
+.lv-kicker{margin:0 0 7px;font:800 9px/1.3 ui-sans-serif,system-ui,sans-serif;letter-spacing:.22em;color:#12787f}
+.lv-title{margin:0 0 16px;font:400 clamp(26px,4vw,38px)/1.02 Georgia,serif;letter-spacing:-.01em}
+.lv-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lv-card{
+  position:relative;min-height:118px;padding:13px;border:1.5px solid rgba(23,56,58,.24);
+  border-radius:14px;background:#fffaf0;color:inherit;text-align:left;font:inherit;cursor:pointer;
+}
+.lv-card.is-active{border-color:#17383a;box-shadow:0 0 0 3px rgba(18,120,127,.16)}
+.lv-card.is-locked{opacity:.5;cursor:not-allowed;background:#eee2d0}
+.lv-no{display:block;font:800 9px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.18em;opacity:.55}
+.lv-name{display:block;margin:6px 0 5px;font:700 16px/1.1 Georgia,serif}
+.lv-meta{display:block;font:800 8px/1.4 ui-sans-serif,system-ui,sans-serif;letter-spacing:.08em;opacity:.66}
+.lv-best{display:block;margin-top:7px;font:800 8px/1.2 ui-sans-serif,system-ui,sans-serif;letter-spacing:.1em;color:#12787f}
+.lv-stars{display:block;margin:4px 0 0;font-size:13px;line-height:1;letter-spacing:2px;color:#c9923d}
+.lv-lock{position:absolute;top:10px;right:11px;font:800 8px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.12em;opacity:.6}
+.lv-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.lv-btn{
+  flex:1 1 130px;min-height:44px;padding:0 14px;border:1.5px solid #17383a;border-radius:999px;
+  background:#17383a;color:#fbf1e0;font:800 10px/1 ui-sans-serif,system-ui,sans-serif;
+  letter-spacing:.13em;cursor:pointer;
+}
+.lv-btn.is-ghost{background:transparent;color:#17383a}
+.lv-btn:disabled{opacity:.36;cursor:not-allowed}
+.lv-note{margin:10px 0 0;font:600 10px/1.5 ui-sans-serif,system-ui,sans-serif;opacity:.66}
+.lv-result-row{display:flex;align-items:center;gap:18px}
+.lv-result-score{font:400 clamp(42px,8vw,62px)/.92 Georgia,serif;font-variant-numeric:tabular-nums}
+.lv-result-row .lv-stars{font-size:17px}
+.lv-result-row .lv-note{margin-top:5px}
+@media (max-width:880px){
+  #stage:has(.mission:not([hidden])) .hint{opacity:0;transform:translateY(8px)}
+  .mission{left:12px;right:12px;bottom:138px;width:auto;padding:9px 11px 10px}
+  .mission-top b{font-size:19px}
+  .lv-overlay{padding:12px}
+  .lv-panel{padding:17px;border-radius:16px}
+  .lv-cards{grid-template-columns:1fr}
+  .lv-title{font-size:25px;margin-bottom:12px}
+  .lv-card{min-height:92px;padding:10px}
+  .lv-name{font-size:14px}
+  .lv-meta{font-size:7px}
+  .lv-actions{margin-top:11px}
+  .lv-btn{min-height:42px;flex-basis:100px}
+}
+
 
 </style>
 </head>
@@ -408,6 +501,7 @@ body.is-rain.is-flash #rainFlash{opacity:.42}
     <h1><span>环礁<span class="slash">/</span></span><span>果冻<span class="dot">。</span></span></h1>
     <p class="lede">六座高脚水上屋，一架来来去去的水上飞机，还有在下方果冻里滑行的鹞鲼。</p>
     <div class="status" id="status"><i class="led"></i><span>WEBGPU</span><span class="sep">·</span><span id="statusText">运行中</span></div>
+    <a class="lobby-link" href="../coastal/index.html">← 海岸游乐场</a>
   </header>
 
   <aside class="panel" id="panel" aria-label="场景控制">
@@ -456,18 +550,65 @@ body.is-rain.is-flash #rainFlash{opacity:.42}
     </section>
 
     <div class="chips">
+      <button class="chip" data-act="morph" id="btnMorph" aria-pressed="false" title="开启后拖动果冻岛塑形（M）">塑形</button><span class="dot"></span>
       <button class="chip" data-act="reset" id="btnReset">重置</button><span class="dot"></span>
       <button class="chip" data-act="pause" id="btnPause">暂停</button><span class="dot"></span>
       <button class="chip" data-act="night" id="btnNight" aria-pressed="false">夜景</button><span class="dot"></span>
       <button class="chip" data-act="rain" id="btnRain" aria-pressed="false">夜雨</button><span class="dot"></span>
+      <button class="chip" data-act="rainLevel" id="btnRainLevel" aria-pressed="false">雨量 中</button><span class="dot"></span>
       <button class="chip" data-act="view" id="btnView">重置视角</button>
     </div>
   </aside>
 
+  <div class="mission" id="mission" hidden>
+    <div class="mission-top">
+      <span id="misName">CORAL ATOLL</span>
+      <b id="misTime">2:00</b>
+    </div>
+    <div class="mission-tasks">
+      <span class="mtask" id="misFed">喂鱼 0/8</span>
+      <span class="mtask" id="misMorph">塑形 0/1</span>
+      <span class="mtask" id="misLand">降落 0/1</span>
+    </div>
+    <div class="mission-meter" aria-hidden="true"><i id="misBar"></i></div>
+  </div>
+
+  <div class="lv-overlay" id="lv-select" hidden>
+    <div class="lv-panel">
+      <a class="lv-back" href="../coastal/index.html">← 海岸游乐场</a>
+      <p class="lv-kicker">ATOLL JELLY · LAGOON SELECT</p>
+      <h2 class="lv-title">选一片泻湖</h2>
+      <div class="lv-cards" id="lv-cards"></div>
+      <div class="lv-actions">
+        <button class="lv-btn" type="button" id="lv-start">开始塑形</button>
+      </div>
+      <p class="lv-note" id="lv-note">完成泻湖生机目标，解锁月牙泻湖。</p>
+    </div>
+  </div>
+  <div class="lv-overlay" id="lv-result" hidden>
+    <div class="lv-panel">
+      <a class="lv-back" href="../coastal/index.html">← 海岸游乐场</a>
+      <p class="lv-kicker" id="lv-result-kicker">CORAL ATOLL · COMPLETE</p>
+      <h2 class="lv-title" id="lv-result-title">泻湖活过来了。</h2>
+      <div class="lv-result-row">
+        <b class="lv-result-score" id="lv-result-score">0</b>
+        <div>
+          <p class="lv-stars" id="lv-result-stars">★☆☆</p>
+          <p class="lv-note" id="lv-result-note">BEST 0</p>
+        </div>
+      </div>
+      <div class="lv-actions">
+        <button class="lv-btn is-ghost" type="button" id="lv-result-retry">再来一次</button>
+        <button class="lv-btn is-ghost" type="button" id="lv-result-select">选择泻湖</button>
+        <button class="lv-btn" type="button" id="lv-result-next">下一片泻湖</button>
+      </div>
+    </div>
+  </div>
+
   <footer class="hint">
     <div class="hint-label"><i></i>玩法</div>
     <p class="hint-main">搅动泻湖。嘻嘻鱼。挥手送水上飞机起飞。</p>
-    <p class="hint-sub"><span class="hint-desktop">拖动水面搅动 · 拖动纸面环绕 · Shift 拖动倾斜 · 滚轮或双指缩放</span><span class="hint-touch">拖动水面搅动 · 拖动纸面环绕 · 双指缩放</span></p>
+    <p class="hint-sub"><span class="hint-desktop">拖动水面搅动 · 拖动纸面环绕 · Shift 拖动倾斜 · M 塑形 · 滚轮缩放</span><span class="hint-touch">拖动水面搅动 · 拖动纸面环绕 · 双指缩放 · 面板开启塑形</span></p>
   </footer>
 
   <div class="toast-stack" id="toasts" aria-live="polite"></div>
@@ -485,6 +626,7 @@ body.is-rain.is-flash #rainFlash{opacity:.42}
       <button class="chip" id="btnRetry">重新检测</button>
     </div>
   </div>
+  <script src="../coastal/shared/playground.js"></script>
 </div>
 
 <script>
@@ -919,6 +1061,7 @@ body.is-rain.is-flash #rainFlash{opacity:.42}
     dockPlane: { x: -1.62, z: 1.8 },
     walkway: { ax: -0.38, az: -0.98, bx: 1.34, bz: 0.52 },
     seaplaneLaneZ: 1.84,
+    levelVariant: 0,
     flavors: [
       { name: "青绿", tint: [0.055, 0.52, 0.52], absorb: [1.72, 0.34, 0.46], jelly: [0.20, 0.72, 0.68], accent: "#12a2a6" },
       { name: "宝石蓝", tint: [0.045, 0.28, 0.68], absorb: [1.45, 0.52, 0.14], jelly: [0.28, 0.52, 0.86], accent: "#2f6fd0" },
@@ -928,6 +1071,20 @@ body.is-rain.is-flash #rainFlash{opacity:.42}
 
   const smooth = AJ.smooth;
   const clamp = AJ.clamp;
+
+  const deforms = [];
+
+  function deformAt(x, z) {
+    let sum = 0;
+    for (let i = 0; i < deforms.length; i++) {
+      const d = deforms[i];
+      const dist = Math.hypot(x - d.x, z - d.z);
+      if (dist >= d.r) continue;
+      const t = 1 - smooth(d.r * 0.16, d.r, dist);
+      sum += d.h * t * t * (3 - 2 * t);
+    }
+    return sum;
+  }
 
   function islandDist(x, z) {
     return Math.hypot(x - CFG.island.x, z - CFG.island.z);
@@ -947,6 +1104,25 @@ body.is-rain.is-flash #rainFlash{opacity:.42}
     h += 0.045 * smooth(1.55, 0.8, di) * (1 - smooth(0.85, 0.25, di));
     const dh = holeDist(x, z);
     h -= 0.90 * smooth(0.68, 0.10, dh);
+    if (CFG.levelVariant === 1) {
+      const dIslet = Math.hypot(x - 1.98, z + 1.52);
+      h += 0.72 * smooth(0.72, 0.08, dIslet);
+      const dBowl = Math.hypot(x - 1.95, z - 0.35);
+      h -= 0.30 * smooth(0.50, 0.06, dBowl);
+      const dShelf = Math.hypot(x + 2.02, z + 1.95);
+      h += 0.16 * smooth(0.72, 0.12, dShelf);
+    }
+    if (CFG.levelVariant === 2) {
+      const dKeyA = Math.hypot(x - 0.05, z + 2.12);
+      h += 0.62 * smooth(0.62, 0.08, dKeyA);
+      const dKeyB = Math.hypot(x - 2.0, z - 0.42);
+      h += 0.58 * smooth(0.60, 0.08, dKeyB);
+      const dBar = Math.abs(z - (0.46 * Math.sin(x * 1.05) + 0.18));
+      h += 0.11 * smooth(0.52, 0.08, dBar) * smooth(2.15, 0.4, Math.abs(x - 0.2));
+      const dBasin = Math.hypot(x - 0.8, z - 1.15);
+      h -= 0.20 * smooth(0.68, 0.08, dBasin);
+    }
+    h += deformAt(x, z);
     return clamp(h, 0.06, 1.74);
   }
 
@@ -972,6 +1148,14 @@ body.is-rain.is-flash #rainFlash{opacity:.42}
     holeDist,
     waterDepth,
     shoreFactor,
+    deformAt,
+    deforms,
+    addDeform: (x, z, r, h) => {
+      const d = { x: clamp(x, -CFG.half, CFG.half), z: clamp(z, -CFG.half, CFG.half), r: Math.max(0.22, r), h };
+      deforms.push(d);
+      return d;
+    },
+    clearDeforms: () => { deforms.length = 0; },
     isLand: (x, z, level) => bedHeight(x, z) > level + 0.004,
   };
 
@@ -2251,6 +2435,30 @@ body.is-rain.is-flash #rainFlash{opacity:.42}
       this.particles.splash(x, this.getLevel() + 0.04, z, power, Math.round(12 + power * 18));
     }
     onSplash() { this.splashPulses++; }
+
+    /* jelly terramorph: rebuild the affected patch of the sim bed */
+    refreshBed(x, z, r) {
+      const w = this.water;
+      const N = w.N, dx = w.dx, bed = w.bed;
+      const rr = r + 0.06;
+      const i0 = clamp(Math.floor((x - rr + CFG.half) / dx), 0, N - 1);
+      const i1 = clamp(Math.ceil((x + rr + CFG.half) / dx), 0, N - 1);
+      const j0 = clamp(Math.floor((z - rr + CFG.half) / dx), 0, N - 1);
+      const j1 = clamp(Math.ceil((z + rr + CFG.half) / dx), 0, N - 1);
+      for (let j = j0; j <= j1; j++) {
+        const cz = w.cellZ(j);
+        for (let i = i0; i <= i1; i++) {
+          bed[j * N + i] = T.bedHeight(w.cellX(i), cz);
+        }
+      }
+      return { i0, i1, j0, j1 };
+    }
+
+    clearDeforms() {
+      T.clearDeforms();
+      this.refreshBed(0, 0, CFG.half * 1.6);
+    }
+
     update(dt) {
       if (this.paused) return;
       const t0 = performance.now();
@@ -3384,6 +3592,27 @@ fn strataColor(p: vec3<f32>) -> vec3<f32> {
     let d = max(0.0, 1.0 - length(in.wpos - vec3<f32>(-1.0, 1.6, 0.0)) * 0.25);
     col = mix(col, vec3<f32>(1.0, 0.86, 0.55), 0.85);
   }
+  // wet paper ground: puddles catch the sky, raindrops ring across the deck
+  let rain = G.misc.w;
+  var groundLike = n.y > 0.55 && in.wpos.y > 0.86 && in.wpos.y < 1.4;
+  if (mat > 0.5 && mat < 1.5) { groundLike = false; }
+  if (mat > 4.5 && mat < 5.5) { groundLike = false; }
+  if (mat > 11.5 && mat < 12.5) { groundLike = false; }
+  if (rain > 0.001 && groundLike) {
+    let puddle = smoothstep(0.46, 0.78, fbm2(in.wpos.xz * 1.35 + vec2<f32>(3.1, 1.7)));
+    let wet = puddle * rain;
+    col = col * (1.0 - wet * 0.24);
+    let Rw = reflect(-V, n);
+    col = mix(col, skyCol(Rw) * 1.12, wet * 0.52);
+    col = col + vec3<f32>(1.0, 0.62, 0.30) * wet * 0.12;
+    let rp = in.wpos.xz * 11.0;
+    let rc = floor(rp);
+    let rr = hash21(rc);
+    let phR = fract(G.water.y * 0.55 + rr);
+    let ddR = length(fract(rp) - vec2<f32>(0.5));
+    let ringR = (1.0 - smoothstep(0.0, 0.06, abs(ddR - phR * 0.42))) * (1.0 - phR) * step(0.42, rr);
+    col = col + vec3<f32>(0.60, 0.70, 0.82) * ringR * wet * 0.62;
+  }
   return vec4<f32>(col, 1.0);
 }
 `;
@@ -3450,6 +3679,7 @@ struct VOut {
 
   let p = in.wpos.xz;
   let t = G.water.y;
+  let rain = G.misc.w;
   // layered travelling ripples -> analytic normal gradient
   let ph1 = dot(p, vec2<f32>(9.0, 3.6)) + t * 1.55;
   let ph2 = dot(p, vec2<f32>(-4.2, 12.0)) + t * 1.22;
@@ -3462,6 +3692,8 @@ struct VOut {
   grad = grad + vec2<f32>(26.0, 21.0) * cos(ph4) * 0.00028;
   // foam / splash bumps add fine chop
   grad = grad + vec2<f32>(noise2(p * 68.0 + t * 0.9) - 0.5, noise2(p * 79.0 - t * 0.7) - 0.5) * in.foam * 0.012;
+  // rain chop: dense irregular dimples across the lagoon
+  grad = grad + vec2<f32>(noise2(p * 88.0 + vec2<f32>(t * 2.4, 0.0)) - 0.5, noise2(p * 96.0 - vec2<f32>(0.0, t * 2.1)) - 0.5) * rain * 0.0055;
   let n0 = normalize(in.nrm);
   let n = normalize(n0 + vec3<f32>(-grad.x, 0.0, -grad.y));
   let V = normalize(G.camPos.xyz - in.wpos);
@@ -3511,6 +3743,7 @@ struct VOut {
   let sky = skyCol(R) + G.sunCol.xyz * pow(max(dot(R, L), 0.0), 240.0) * 0.9;
   var fres = 0.03 + 0.52 * pow(1.0 - max(dot(n, V), 0.0), 4.0);
   fres = fres * (1.0 - deep * 0.35);
+  fres = clamp(fres + rain * 0.10, 0.0, 0.58);
   col = mix(col, sky, clamp(fres, 0.0, 0.42));
   let H = normalize(L + V);
   let spec = pow(max(dot(n, H), 0.0), 280.0) * 2.6 + pow(max(dot(n, H), 0.0), 34.0) * 0.18;
@@ -3534,6 +3767,18 @@ struct VOut {
   // sparse glitter on calm water
   let glit = step(0.9955, hash21(floor(p * 240.0) + floor(t * 5.0)));
   col = col + vec3<f32>(1.0, 0.98, 0.92) * glit * 0.10 * (1.0 - foamF) * smoothstep(0.02, 0.10, depth);
+  // rain impact rings on the surface
+  let rpW = p * 8.0;
+  let rcW = floor(rpW);
+  let rrW = hash21(rcW);
+  let phW = fract(t * 0.62 + rrW);
+  let ddW = length(fract(rpW) - vec2<f32>(0.5));
+  let ringW = (1.0 - smoothstep(0.0, 0.07, abs(ddW - phW * 0.46))) * (1.0 - phW) * step(0.55, rrW);
+  col = col + vec3<f32>(0.86, 0.94, 1.0) * ringW * rain * 0.42;
+  // warm window spill smeared across the wet lagoon at night
+  let hutRef = exp(-length(p - vec2<f32>(-1.0, 0.1)) * 1.7) * rain * G.paper.w;
+  col = col + vec3<f32>(1.0, 0.62, 0.30) * hutRef * 0.30;
+  col = col * (1.0 - rain * 0.08);
   return vec4<f32>(col, 1.0);
 }
 `;
@@ -3946,6 +4191,9 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       this.flJelly = fl0.jelly.slice();
       this.night = 0;
       this.nightTarget = 0;
+      this.rain = 0;
+      this.rainTarget = 0;
+      this.rainScale = 0.72;
       this.paperCur = PAPER.slice();
       this.shakeAmp = 0;
       this.planeData = new Float32Array(24);
@@ -4007,6 +4255,7 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       const vb = GPUBufferUsage.VERTEX;
       const ib = GPUBufferUsage.INDEX;
 
+      this.staticData = this.scene.staticMesh.vertices;
       this.staticVB = mk(this.scene.staticMesh.vertices, vb);
       this.staticIB = mk(this.scene.staticMesh.indices, ib);
       this.staticCount = this.scene.staticMesh.indexCount;
@@ -4084,7 +4333,76 @@ struct VOut { @builtin(position) pos : vec4<f32> };
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
       });
       d.queue.writeTexture({ texture: this.bedTex }, bedData, { bytesPerRow: R * 4, rowsPerImage: R }, { width: R, height: R });
+      this.bedData = bedData;
+      this.bedR = R;
       this.linearSampler = d.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
+    }
+
+    updateTerrainRegion(x, z, r) {
+      if (!this.staticVB || !this.staticData) return;
+      const N = CFG.terrainRes;
+      const row = N + 1;
+      const half = CFG.half;
+      const step = (half * 2) / N;
+      const pad = step * 1.2;
+      const rr = r + pad;
+      const i0 = Math.max(0, Math.floor((x - rr + half) / step));
+      const i1 = Math.min(N, Math.ceil((x + rr + half) / step));
+      const j0 = Math.max(0, Math.floor((z - rr + half) / step));
+      const j1 = Math.min(N, Math.ceil((z + rr + half) / step));
+      if (i1 < i0 || j1 < j0) return;
+      const data = this.staticData;
+      const e = 0.035;
+      for (let j = j0; j <= j1; j++) {
+        const wz = -half + j * step;
+        for (let i = i0; i <= i1; i++) {
+          const wx = -half + i * step;
+          const y = T.bedHeight(wx, wz);
+          const dx = (T.bedHeight(wx + e, wz) - T.bedHeight(wx - e, wz)) / (2 * e);
+          const dz = (T.bedHeight(wx, wz + e) - T.bedHeight(wx, wz - e)) / (2 * e);
+          let nx = -dx, ny = 1, nz = -dz;
+          const l = Math.hypot(nx, ny, nz) || 1;
+          nx /= l; ny /= l; nz /= l;
+          const o = (j * row + i) * 13;
+          data[o + 1] = y;
+          data[o + 3] = nx;
+          data[o + 4] = ny;
+          data[o + 5] = nz;
+        }
+      }
+      for (let j = j0; j <= j1; j++) {
+        const start = (j * row + i0) * 13;
+        const len = (i1 - i0 + 1) * 13;
+        this.device.queue.writeBuffer(this.staticVB, start * 4, data.subarray(start, start + len));
+      }
+    }
+
+    updateBedRegion(x, z, r) {
+      this.updateTerrainRegion(x, z, r);
+      if (!this.bedTex || !this.bedData) return;
+      const R = this.bedR;
+      const span = CFG.half * 2;
+      const rr = r + 0.08;
+      const i0 = Math.max(0, Math.floor(((x - rr + CFG.half) / span) * R) - 1);
+      const i1 = Math.min(R - 1, Math.ceil(((x + rr + CFG.half) / span) * R) + 1);
+      const j0 = Math.max(0, Math.floor(((z - rr + CFG.half) / span) * R) - 1);
+      const j1 = Math.min(R - 1, Math.ceil(((z + rr + CFG.half) / span) * R) + 1);
+      if (i1 < i0 || j1 < j0) return;
+      const data = this.bedData;
+      for (let j = j0; j <= j1; j++) {
+        const cz = -CFG.half + ((j + 0.5) / R) * span;
+        for (let i = i0; i <= i1; i++) {
+          const cx = -CFG.half + ((i + 0.5) / R) * span;
+          data[j * R + i] = T.bedHeight(cx, cz);
+        }
+      }
+      const rows = j1 - j0 + 1;
+      this.device.queue.writeTexture(
+        { texture: this.bedTex, origin: { x: 0, y: j0, z: 0 } },
+        data.subarray(j0 * R, (j1 + 1) * R),
+        { bytesPerRow: R * 4, rowsPerImage: rows },
+        { width: R, height: rows, depthOrArrayLayers: 1 }
+      );
     }
 
     resize(force) {
@@ -4308,6 +4626,21 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       this.nightTarget = on ? 1 : 0;
     }
 
+    setRain(on) {
+      this.rainTarget = on ? this.rainScale : 0;
+    }
+
+    setRainLevel(level) {
+      const map = [0.45, 0.72, 1];
+      const v = map[level];
+      this.rainScale = typeof v === "number" ? v : 0.72;
+      if (this.rainTarget > 0) this.rainTarget = this.rainScale;
+    }
+
+    tickRain(dt) {
+      this.rain += (this.rainTarget - this.rain) * Math.min(1, dt * 2.4);
+    }
+
     tickNight(dt) {
       this.night += (this.nightTarget - this.night) * Math.min(1, dt * 1.9);
     }
@@ -4347,7 +4680,7 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       const rot = M4.mul(M4.mul(piv, M4.rotZ(tl.z)), M4.rotX(tl.x));
       const tilt = M4.mul(rot, pivI);
       g.set(tilt, 40);
-      g[56] = this.width; g[57] = this.height; g[58] = w.time; g[59] = w.paused ? 1 : 0;
+      g[56] = this.width; g[57] = this.height; g[58] = w.time; g[59] = this.rain;
       g[60] = pc[0]; g[61] = pc[1]; g[62] = pc[2]; g[63] = night;
       g[64] = this.flJelly[0]; g[65] = this.flJelly[1]; g[66] = this.flJelly[2]; g[67] = 1;
       this.device.queue.writeBuffer(this.globalsBuf, 0, g);
@@ -4474,6 +4807,7 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       this.updateCamera(dt);
       this.tickFlavor(dt);
       this.tickNight(dt);
+      this.tickRain(dt);
       this.updateGlobals();
       this.updatePlaneUniform();
       this.updateWaterMesh();
@@ -4587,7 +4921,7 @@ struct VOut { @builtin(position) pos : vec4<f32> };
 
 
 /* ===== app.js ===== */
-(function () {
+﻿(function () {
   "use strict";
   const AJ = window.AJ;
   const CFG = AJ.CONFIG;
@@ -4678,12 +5012,72 @@ struct VOut { @builtin(position) pos : vec4<f32> };
     lastThrowVZ: 0,
     night: false,
     rain: false,
+    rainLevel: 1,
     hoverT: 0,
     hoverRing: null,
     lastLand: 0,
     lastFed: 0,
     lastRingN: 0,
+    morph: false,
+    morphDef: null,
+    morphLast: 0,
+    level: {
+      index: 0,
+      active: false,
+      time: 120,
+      morphs: 0,
+      bestFed: 0,
+      bestLand: 0,
+      uiT: 0
+    }
   };
+
+  const ATOLL_LEVELS = [
+    {
+      id: "coral", name: "CORAL ATOLL", desc: "120s · 喂鱼16 · 塑形1 · 降落1",
+      variant: 0, flavor: 0, night: false, tide: 0,
+      time: 120, tasks: { fed: 16, morph: 1, land: 1 }
+    },
+    {
+      id: "moon", name: "MOON LAGOON", desc: "100s · 喂鱼30 · 塑形3 · 降落2",
+      variant: 1, flavor: 1, night: true, tide: 0.05,
+      time: 100, tasks: { fed: 30, morph: 3, land: 2 }
+    },
+    {
+      id: "sunset", name: "SUNSET KEY", desc: "100s · 喂鱼24 · 塑形2 · 降落2",
+      variant: 2, flavor: 2, night: false, tide: 0.09,
+      time: 100, tasks: { fed: 24, morph: 2, land: 2 }
+    }
+  ];
+  const ATOLL_SAVE_KEY = "atoll-jelly-progress-v1";
+
+  function blankAtollProgress() {
+    return { levels: ATOLL_LEVELS.map(function () { return { best: 0, cleared: false, stars: 0 }; }) };
+  }
+  function loadAtollProgress() {
+    const base = blankAtollProgress();
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(ATOLL_SAVE_KEY) || "null");
+      if (raw && Array.isArray(raw.levels)) {
+        base.levels.forEach(function (entry, i) {
+          const s = raw.levels[i];
+          if (!s) return;
+          entry.best = Math.max(0, parseInt(s.best, 10) || 0);
+          entry.cleared = !!s.cleared;
+          entry.stars = Math.max(0, Math.min(3, parseInt(s.stars, 10) || 0));
+        });
+      }
+    } catch (e) {}
+    return base;
+  }
+  let atollProgress = loadAtollProgress();
+  let selectedAtollLevel = 0;
+  function saveAtollProgress() {
+    try { window.localStorage.setItem(ATOLL_SAVE_KEY, JSON.stringify(atollProgress)); } catch (e) {}
+  }
+  function atollLevelUnlocked(i) {
+    return i === 0 || !!(atollProgress.levels[i - 1] && atollProgress.levels[i - 1].cleared);
+  }
 
   /* ---------------------------------------------------------------------
      boot
@@ -4714,6 +5108,7 @@ struct VOut { @builtin(position) pos : vec4<f32> };
     bindUI();
     if (window.aj) window.aj.fallback = false;
     start();
+    openAtollLevels();
   }
 
   function setStatus(text, cls) {
@@ -4885,6 +5280,18 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       state.tiltZ = state.world.tilt.tz;
       return;
     }
+    if (state.morph && hit.inside) {
+      const level = state.world.level;
+      if (T.bedHeight(hit.x, hit.z) > level - 0.26) {
+        state.mode = "morph";
+        const def = T.addDeform(hit.x, hit.z, 0.62, 0);
+        state.morphDef = def;
+        state.morphLast = 0;
+        state.world.splash(hit.x, hit.z, 0.26);
+        if (state.renderer) state.renderer.updateBedRegion(def.x, def.z, def.r);
+        return;
+      }
+    }
     if (hit.water) {
       const ring = pickRing(e.clientX, e.clientY);
       if (ring) {
@@ -4955,6 +5362,23 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       ring.x = nx; ring.z = nz;
       return;
     }
+    if (state.mode === "morph" && state.morphDef && state.drag) {
+      const def = state.morphDef;
+      const dy = e.clientY - state.drag.sy;
+      def.h = clamp(-dy * 0.0055, -0.5, 0.68);
+      def.r = 0.52 + Math.min(0.4, Math.abs(dy) * 0.0011);
+      const now = performance.now();
+      if (now - state.morphLast > 55) {
+        state.morphLast = now;
+        state.world.refreshBed(def.x, def.z, def.r + 0.1);
+        if (state.renderer) state.renderer.updateBedRegion(def.x, def.z, def.r + 0.1);
+        state.world.water.displace(def.x, def.z, 0.3, 0.0035 * Math.min(1, Math.abs(def.h)), 0.16);
+        if (Math.random() < 0.35) {
+          state.world.particles.bubbles(def.x, state.world.level + 0.02, def.z, 2, 0.2);
+        }
+      }
+      return;
+    }
     if (state.mode === "stir" && state.stirLast) {
       const hit = pick(e.clientX, e.clientY);
       if (!hit.inside) return;
@@ -4971,6 +5395,36 @@ struct VOut { @builtin(position) pos : vec4<f32> };
 
   function endPointer(e) {
     state.pointers.delete(e.pointerId);
+    if (state.mode === "morph" && state.morphDef) {
+      const def = state.morphDef;
+      state.world.refreshBed(def.x, def.z, def.r + 0.1);
+      if (state.renderer) state.renderer.updateBedRegion(def.x, def.z, def.r + 0.1);
+      if (Math.abs(def.h) < 0.035) {
+        const idx = T.deforms.indexOf(def);
+        if (idx >= 0) T.deforms.splice(idx, 1);
+        state.world.refreshBed(def.x, def.z, def.r + 0.1);
+        if (state.renderer) state.renderer.updateBedRegion(def.x, def.z, def.r + 0.1);
+      } else {
+        if (state.level.active && Math.abs(def.h) >= 0.06) state.level.morphs += 1;
+        state.world.splash(def.x, def.z, 0.45 + Math.min(1, Math.abs(def.h)));
+        if (def.h > 0.28) {
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2;
+            const rx = def.x + Math.cos(a) * (def.r + 0.42);
+            const rz = def.z + Math.sin(a) * (def.r + 0.42);
+            if (Math.abs(rx) < CFG.half && Math.abs(rz) < CFG.half && T.bedHeight(rx, rz) < state.world.level - 0.04) {
+              state.world.rings.spawn(rx, rz);
+              break;
+            }
+          }
+        }
+        if (def.h > 0.3) toast("果冻隆起 · 泻湖改道");
+        else if (def.h < -0.3) toast("果冻下陷 · 海水涌入");
+        else toast("果冻塑形 · " + (def.h > 0 ? "+" : "−") + Math.round(Math.abs(def.h) * 100) + " cm");
+      }
+      state.morphDef = null;
+      state.morphLast = 0;
+    }
     if (state.mode === "ring" && state.heldRing) {
       state.world.rings.drop(state.heldRing, state.lastThrowVX * 0.55, state.lastThrowVZ * 0.55);
       state.heldRing = null;
@@ -5072,10 +5526,15 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       byId("outTide").textContent = (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v) + " cm";
     });
 
+    byId("btnMorph").addEventListener("click", () => setMorph(!state.morph));
     byId("btnReset").addEventListener("click", () => resetAll());
     byId("btnPause").addEventListener("click", () => togglePause());
     byId("btnNight").addEventListener("click", () => toggleNight());
     byId("btnRain").addEventListener("click", () => setRain(!state.rain));
+    byId("btnRainLevel").addEventListener("click", () => {
+      setRainLevel((state.rainLevel + 1) % 3, true);
+      if (!state.rain) setRain(true);
+    });
     byId("btnView").addEventListener("click", () => resetView(false));
     const drawerBtn = byId("drawerToggle");
     let dragY = null, dragStart = 0, dragMoved = false;
@@ -5125,6 +5584,9 @@ struct VOut { @builtin(position) pos : vec4<f32> };
         e.preventDefault();
         togglePause();
       }
+      if (e.key === "m" || e.key === "M") {
+        setMorph(!state.morph);
+      }
       if (e.key === "Escape" && window.innerWidth <= 880) {
         const panel = byId("panel");
         if (panel.classList.contains("is-open")) {
@@ -5146,6 +5608,17 @@ struct VOut { @builtin(position) pos : vec4<f32> };
     window.addEventListener("resize", syncDrawerInert);
   }
 
+  function setMorph(on) {
+    state.morph = !!on;
+    const btn = byId("btnMorph");
+    if (btn) {
+      btn.classList.toggle("is-on", state.morph);
+      btn.setAttribute("aria-pressed", String(state.morph));
+    }
+    if (document.body) document.body.classList.toggle("is-morph", state.morph);
+    toast(state.morph ? "塑形开启 · 拖动岛体上下揉捏" : "塑形关闭");
+  }
+
   function applyFlavor(i) {
     if (!state.world) return;
     state.world.flavor = i;
@@ -5159,6 +5632,10 @@ struct VOut { @builtin(position) pos : vec4<f32> };
 
   function resetAll() {
     if (!state.world) return;
+    state.world.clearDeforms();
+    if (state.world.water) state.world.refreshBed(0, 0, CFG.half * 1.6);
+    if (state.renderer) state.renderer.updateBedRegion(0, 0, CFG.half * 1.7);
+    state.morphDef = null;
     state.world.reset(false);
     const rg = byId("rgTide");
     rg.value = "0";
@@ -5195,6 +5672,13 @@ struct VOut { @builtin(position) pos : vec4<f32> };
   var rainNextFlash = 9;
   var rainListening = false;
   var rainReduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var RAIN_LEVEL_NAMES = ["轻", "中", "重"];
+  var RAIN_PROFILE = [
+    { desk: 55, mob: 38, spd: 0.82, len: 0.8, alpha: 0.3, width: 1, flash: 13, strength: 0.35 },
+    { desk: 95, mob: 55, spd: 1, len: 1, alpha: 0.46, width: 1, flash: 9.5, strength: 0.6 },
+    { desk: 150, mob: 85, spd: 1.25, len: 1.2, alpha: 0.62, width: 1.2, flash: 6.5, strength: 1 }
+  ];
+  var rainProfile = RAIN_PROFILE[1];
 
   function rainResize() {
     rainCanvas = rainCanvas || byId("nightRain");
@@ -5206,14 +5690,15 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       rainCanvas.height = h;
     }
     rainCtx = rainCanvas.getContext("2d");
-    var count = rainReduce ? 40 : (window.innerWidth < 700 ? 55 : 95);
+    rainProfile = RAIN_PROFILE[state.rainLevel] || RAIN_PROFILE[1];
+    var count = rainReduce ? 30 : (window.innerWidth < 700 ? rainProfile.mob : rainProfile.desk);
     rainDrops = [];
     for (var i = 0; i < count; i += 1) {
       rainDrops.push({
         x: Math.random() * w,
         y: Math.random() * h,
-        len: 8 + Math.random() * 16,
-        spd: 420 + Math.random() * 380,
+        len: (8 + Math.random() * 16) * rainProfile.len,
+        spd: (420 + Math.random() * 380) * rainProfile.spd,
         drift: 0.16 + Math.random() * 0.1
       });
     }
@@ -5230,8 +5715,8 @@ struct VOut { @builtin(position) pos : vec4<f32> };
     var w = rainCanvas.width;
     var h = rainCanvas.height;
     rainCtx.clearRect(0, 0, w, h);
-    rainCtx.strokeStyle = "rgba(198,224,255,0.46)";
-    rainCtx.lineWidth = 1;
+    rainCtx.strokeStyle = "rgba(198,224,255," + rainProfile.alpha + ")";
+    rainCtx.lineWidth = rainProfile.width;
     for (var i = 0; i < rainDrops.length; i += 1) {
       var d = rainDrops[i];
       d.y += d.spd * dt;
@@ -5246,10 +5731,11 @@ struct VOut { @builtin(position) pos : vec4<f32> };
     if (!rainReduce) {
       rainNextFlash -= dt;
       if (rainNextFlash <= 0) {
-        rainNextFlash = 9 + Math.random() * 6;
+        rainNextFlash = rainProfile.flash + Math.random() * 5;
         document.body.classList.add("is-flash");
         window.clearTimeout(rainFlashTimer);
         rainFlashTimer = window.setTimeout(function () { document.body.classList.remove("is-flash"); }, 150);
+        scheduleThunder(rainProfile.strength);
       }
     }
   }
@@ -5271,18 +5757,344 @@ struct VOut { @builtin(position) pos : vec4<f32> };
     if (rainCtx && rainCanvas) rainCtx.clearRect(0, 0, rainCanvas.width, rainCanvas.height);
   }
 
-  function setRain(on, silent) {
-    on = !!on;
-    if (on && !state.night) toggleNight(true);
-    state.rain = on;
-    document.body.classList.toggle("is-rain", on);
+  /* procedural thunder — filtered noise burst, no external assets */
+  var thunderAC = null;
+  var thunderBus = null;
+  var thunderTimers = [];
+
+  function ensureThunderAudio() {
+    if (thunderAC) return thunderAC;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      thunderAC = new AC();
+      thunderBus = thunderAC.createGain();
+      thunderBus.gain.value = 0.5;
+      thunderBus.connect(thunderAC.destination);
+    } catch (err) {
+      thunderAC = null;
+      thunderBus = null;
+    }
+    return thunderAC;
+  }
+
+  function playThunder(strength) {
+    if (!state.rain) return;
+    var ac = ensureThunderAudio();
+    if (!ac) return;
+    if (ac.state === "suspended" && ac.resume) ac.resume();
+    var dur = 1.5 + Math.random() * 1.9;
+    var sr = ac.sampleRate;
+    var len = Math.floor(sr * dur);
+    var buf = ac.createBuffer(1, len, sr);
+    var data = buf.getChannelData(0);
+    var b0 = 0, b1 = 0, b2 = 0;
+    for (var i = 0; i < len; i += 1) {
+      var t = i / sr;
+      var white = Math.random() * 2 - 1;
+      b0 = 0.99765 * b0 + white * 0.099;
+      b1 = 0.963 * b1 + white * 0.2965;
+      b2 = 0.57 * b2 + white * 1.0526;
+      var pink = (b0 + b1 + b2 + white * 0.1848) * 0.22;
+      var attack = Math.min(1, t / 0.05);
+      var tail = Math.pow(1 - t / dur, 2.4);
+      var crackle = Math.random() < 0.0028 ? (Math.random() * 2 - 1) * 0.55 : 0;
+      data[i] = (pink + crackle) * attack * tail;
+    }
+    var src = ac.createBufferSource();
+    src.buffer = buf;
+    var lp = ac.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 380 + strength * 300;
+    var hp = ac.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 42;
+    var g = ac.createGain();
+    g.gain.value = 0.4 + strength * 0.6;
+    src.connect(lp);
+    lp.connect(hp);
+    hp.connect(g);
+    g.connect(thunderBus);
+    var at = ac.currentTime + 0.02;
+    src.start(at);
+    src.stop(at + dur + 0.05);
+    src.onended = function () {
+      try {
+        src.disconnect();
+        lp.disconnect();
+        hp.disconnect();
+        g.disconnect();
+      } catch (err) {}
+    };
+  }
+
+  function scheduleThunder(strength) {
+    if (!state.rain) return;
+    var id = window.setTimeout(function () { playThunder(strength); }, 280 + Math.random() * 1250);
+    thunderTimers.push(id);
+    if (thunderTimers.length > 4) window.clearTimeout(thunderTimers.shift());
+  }
+
+  function syncRainUI() {
+    var on = state.rain;
     var btn = byId("btnRain");
     if (btn) {
       btn.classList.toggle("is-on", on);
       btn.setAttribute("aria-pressed", String(on));
     }
-    if (on) startRain(); else stopRain();
+    var lvBtn = byId("btnRainLevel");
+    if (lvBtn) {
+      lvBtn.textContent = "雨量 " + RAIN_LEVEL_NAMES[state.rainLevel];
+      lvBtn.classList.toggle("is-on", on);
+      lvBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    document.body.classList.toggle("is-rain-light", on && state.rainLevel === 0);
+    document.body.classList.toggle("is-rain-heavy", on && state.rainLevel === 2);
+  }
+
+  function setRainLevel(level, silent) {
+    state.rainLevel = Math.max(0, Math.min(2, level | 0));
+    if (state.renderer && state.renderer.setRainLevel) state.renderer.setRainLevel(state.rainLevel);
+    if (state.rain) {
+      rainNextFlash = Math.min(rainNextFlash, RAIN_PROFILE[state.rainLevel].flash + 2);
+      rainResize();
+    }
+    syncRainUI();
+    if (!silent) toast("雨量 · " + RAIN_LEVEL_NAMES[state.rainLevel]);
+  }
+
+  function setRain(on, silent) {
+    on = !!on;
+    if (on && !state.night) toggleNight(true);
+    state.rain = on;
+    if (state.renderer && state.renderer.setRain) state.renderer.setRain(on);
+    if (state.renderer && state.renderer.setRainLevel) state.renderer.setRainLevel(state.rainLevel);
+    document.body.classList.toggle("is-rain", on);
+    syncRainUI();
+    if (on) {
+      rainNextFlash = Math.min(rainNextFlash, 3.5 + Math.random() * 3);
+      startRain();
+    } else {
+      stopRain();
+      for (var ti = 0; ti < thunderTimers.length; ti += 1) window.clearTimeout(thunderTimers[ti]);
+      thunderTimers.length = 0;
+    }
     if (!silent) toast(on ? "夜雨落下 · 月光被打湿" : "雨停了 · 回到月夜");
+  }
+
+  /* ---------------------------------------------------------------------
+     levels & progress
+     --------------------------------------------------------------------- */
+  function atollStarText(n) {
+    return "★★★".slice(0, n) + "☆☆☆".slice(0, 3 - n);
+  }
+
+  function applyLevelVariant(variant) {
+    CFG.levelVariant = variant | 0;
+    T.clearDeforms();
+    if (state.world) {
+      state.world.refreshBed(0, 0, CFG.half * 1.6);
+      state.world.water.reset();
+    }
+    if (state.renderer) state.renderer.updateBedRegion(0, 0, CFG.half * 1.7);
+  }
+
+  function renderAtollCards() {
+    const box = byId("lv-cards");
+    if (!box) return;
+    box.innerHTML = ATOLL_LEVELS.map(function (lvl, i) {
+      const pg = atollProgress.levels[i];
+      const open = atollLevelUnlocked(i);
+      return '<button class="lv-card' + (open ? "" : " is-locked") + (i === selectedAtollLevel ? " is-active" : "") + '" type="button" data-level="' + i + '"' + (open ? "" : " disabled") + ">" +
+        '<span class="lv-no">0' + (i + 1) + "</span>" +
+        (open ? "" : '<span class="lv-lock">LOCK</span>') +
+        '<span class="lv-name">' + lvl.name + "</span>" +
+        '<span class="lv-meta">' + lvl.desc + "</span>" +
+        '<span class="lv-best">BEST ' + pg.best + "</span>" +
+        '<span class="lv-stars">' + atollStarText(pg.stars) + "</span>" +
+        "</button>";
+    }).join("");
+  }
+
+  function syncMission() {
+    const L = state.level;
+    const lvl = ATOLL_LEVELS[L.index] || ATOLL_LEVELS[0];
+    const w = state.world;
+    const fed = Math.max(L.bestFed, w ? w.counters.fed : 0);
+    const land = Math.max(L.bestLand, w ? w.counters.landings : 0);
+    const morph = L.morphs;
+    const time = Math.max(0, Math.ceil(L.time));
+    const mm = Math.floor(time / 60);
+    const ss = time % 60;
+    const nameEl = byId("misName");
+    const timeEl = byId("misTime");
+    if (nameEl) nameEl.textContent = lvl.name;
+    if (timeEl) timeEl.textContent = mm + ":" + (ss < 10 ? "0" + ss : ss);
+    const rows = [
+      ["misFed", "喂鱼 " + fed + "/" + lvl.tasks.fed, fed >= lvl.tasks.fed],
+      ["misMorph", "塑形 " + morph + "/" + lvl.tasks.morph, morph >= lvl.tasks.morph],
+      ["misLand", "降落 " + land + "/" + lvl.tasks.land, land >= lvl.tasks.land],
+    ];
+    rows.forEach(function (r) {
+      const el = byId(r[0]);
+      if (!el) return;
+      el.textContent = r[1];
+      el.classList.toggle("is-done", r[2]);
+    });
+    const done = rows.filter(function (r) { return r[2]; }).length;
+    const bar = byId("misBar");
+    if (bar) bar.style.width = (done / rows.length * 100).toFixed(0) + "%";
+  }
+
+  function openAtollLevels() {
+    if (!state.world) return;
+    state.level.active = false;
+    state.world.paused = true;
+    if (!atollLevelUnlocked(selectedAtollLevel)) selectedAtollLevel = 0;
+    renderAtollCards();
+    const sel = byId("lv-select");
+    if (sel) sel.hidden = false;
+    const res = byId("lv-result");
+    if (res) res.hidden = true;
+    const mission = byId("mission");
+    if (mission) mission.hidden = true;
+    const pauseBtn = byId("btnPause");
+    if (pauseBtn) { pauseBtn.textContent = "暂停"; pauseBtn.classList.remove("is-on"); }
+    setStatus("选关", "paused");
+    const note = byId("lv-note");
+    if (note) {
+      const clearedCount = atollProgress.levels.filter(function (p) { return p.cleared; }).length;
+      if (clearedCount >= ATOLL_LEVELS.length) {
+        note.textContent = "三片泻湖都已开放。刷新纪录，或者去新的沙洲再塑一次地形。";
+      } else {
+        const nextLvl = ATOLL_LEVELS[Math.min(clearedCount, ATOLL_LEVELS.length - 1)];
+        note.textContent = "在 " + nextLvl.name + " 完成三项生机目标，解锁 " +
+          ATOLL_LEVELS[Math.min(clearedCount + 1, ATOLL_LEVELS.length - 1)].name + "。";
+      }
+    }
+  }
+
+  function previewAtollLevel(i) {
+    if (!state.world || !atollLevelUnlocked(i)) return;
+    selectedAtollLevel = i;
+    const lvl = ATOLL_LEVELS[i];
+    applyLevelVariant(lvl.variant);
+    applyFlavor(lvl.flavor);
+    if (!!lvl.night !== state.night) toggleNight(true);
+    state.world.tide = lvl.tide;
+    state.world.tideTarget = lvl.tide;
+    renderAtollCards();
+  }
+
+  function startAtollLevel(i) {
+    if (!state.world || !atollLevelUnlocked(i)) return;
+    selectedAtollLevel = i;
+    const lvl = ATOLL_LEVELS[i];
+    applyLevelVariant(lvl.variant);
+    state.world.reset(false);
+    state.world.tide = 0;
+    state.world.tideTarget = lvl.tide;
+    applyFlavor(lvl.flavor);
+    if (!!lvl.night !== state.night) toggleNight(true);
+    if (state.rain) setRain(false, true);
+    setMorph(true);
+    const L = state.level;
+    L.index = i;
+    L.active = true;
+    L.time = lvl.time;
+    L.morphs = 0;
+    L.bestFed = 0;
+    L.bestLand = 0;
+    L.uiT = 0;
+    const sel = byId("lv-select");
+    if (sel) sel.hidden = true;
+    const res = byId("lv-result");
+    if (res) res.hidden = true;
+    const mission = byId("mission");
+    if (mission) mission.hidden = false;
+    state.world.paused = false;
+    const pauseBtn = byId("btnPause");
+    if (pauseBtn) { pauseBtn.textContent = "暂停"; pauseBtn.classList.remove("is-on"); }
+    setStatus("运行中");
+    resetView(true);
+    syncMission();
+    toast(lvl.name + " · 喂鱼、塑形、让水上飞机降落");
+  }
+
+  function finishAtollLevel(pass) {
+    const L = state.level;
+    if (!L.active) return;
+    L.active = false;
+    const lvl = ATOLL_LEVELS[L.index] || ATOLL_LEVELS[0];
+    const w = state.world;
+    const fed = Math.max(L.bestFed, w ? w.counters.fed : 0);
+    const land = Math.max(L.bestLand, w ? w.counters.landings : 0);
+    const morph = L.morphs;
+    const allDone = fed >= lvl.tasks.fed && land >= lvl.tasks.land && morph >= lvl.tasks.morph;
+    pass = !!pass && allDone;
+    const left = Math.max(0, L.time);
+    const stars = pass ? (left >= 30 ? 3 : (left >= 10 ? 2 : 1)) : 0;
+    const score = Math.round(fed * 5 + morph * 50 + land * 60 + (pass ? left * 6 : 0));
+    const pg = atollProgress.levels[L.index];
+    const isBest = score > pg.best;
+    pg.best = Math.max(pg.best, score);
+    if (pass) pg.cleared = true;
+    pg.stars = Math.max(pg.stars, stars);
+    saveAtollProgress();
+    if (window.CoastalPlayground) {
+      try {
+        window.CoastalPlayground.report("atoll", { cleared: pass, daily: fed, fish: fed });
+      } catch (err) {}
+    }
+    if (w) w.paused = true;
+    const mission = byId("mission");
+    if (mission) mission.hidden = true;
+    const kicker = byId("lv-result-kicker");
+    const title = byId("lv-result-title");
+    const scoreEl = byId("lv-result-score");
+    const starsEl = byId("lv-result-stars");
+    const note = byId("lv-result-note");
+    const nextBtn = byId("lv-result-next");
+    if (kicker) kicker.textContent = lvl.name + " · " + (pass ? "ALIVE" : "TIME UP");
+    if (title) {
+      title.textContent = pass
+        ? (L.index + 1 < ATOLL_LEVELS.length && !atollProgress.levels[L.index + 1].cleared ? "下一片泻湖，解锁。" : "泻湖活过来了。")
+        : "时间到了，再养一次。";
+    }
+    if (scoreEl) scoreEl.textContent = String(score);
+    if (starsEl) starsEl.textContent = atollStarText(stars);
+    if (note) {
+      note.textContent = (isBest ? "NEW BEST · " : "BEST ") + pg.best +
+        " · 喂鱼 " + fed + " · 塑形 " + morph + " · 降落 " + land;
+    }
+    if (nextBtn) {
+      const hasNext = L.index + 1 < ATOLL_LEVELS.length;
+      nextBtn.hidden = !hasNext;
+      nextBtn.disabled = !hasNext || !pass;
+      nextBtn.textContent = hasNext ? "下一片泻湖" : "已通关";
+    }
+    const res = byId("lv-result");
+    if (res) res.hidden = false;
+    renderAtollCards();
+    setStatus(pass ? "完成" : "时间到", pass ? "" : "paused");
+  }
+
+  function updateAtollLevel(dt) {
+    const L = state.level;
+    if (!L.active || !state.world) return;
+    L.time -= dt;
+    const w = state.world;
+    L.bestFed = Math.max(L.bestFed, w.counters.fed);
+    L.bestLand = Math.max(L.bestLand, w.counters.landings);
+    const lvl = ATOLL_LEVELS[L.index] || ATOLL_LEVELS[0];
+    const allDone = L.bestFed >= lvl.tasks.fed && L.bestLand >= lvl.tasks.land && L.morphs >= lvl.tasks.morph;
+    L.uiT += dt;
+    if (L.uiT >= 0.08) {
+      L.uiT = 0;
+      syncMission();
+    }
+    if (allDone) finishAtollLevel(true);
+    else if (L.time <= 0) finishAtollLevel(false);
   }
 
   function togglePause() {
@@ -5392,6 +6204,7 @@ struct VOut { @builtin(position) pos : vec4<f32> };
       }
       if (guard >= 8) acc = 0;
     }
+    updateAtollLevel(dt);
     if (state.renderer) state.renderer.render(dt);
     updateHUD(dt);
   }
@@ -5715,6 +6528,29 @@ struct VOut { @builtin(position) pos : vec4<f32> };
      --------------------------------------------------------------------- */
   byId("btnRetry").addEventListener("click", () => boot());
 
+  const lvCardsBox = byId("lv-cards");
+  if (lvCardsBox) {
+    lvCardsBox.addEventListener("click", (e) => {
+      const card = e.target.closest(".lv-card");
+      if (!card || card.disabled) return;
+      previewAtollLevel(parseInt(card.getAttribute("data-level"), 10) || 0);
+    });
+  }
+  const lvStartBtn = byId("lv-start");
+  if (lvStartBtn) lvStartBtn.addEventListener("click", () => startAtollLevel(selectedAtollLevel));
+  const lvRetryBtn = byId("lv-result-retry");
+  if (lvRetryBtn) lvRetryBtn.addEventListener("click", () => startAtollLevel(state.level.index));
+  const lvSelectBtn = byId("lv-result-select");
+  if (lvSelectBtn) lvSelectBtn.addEventListener("click", openAtollLevels);
+  const lvNextBtn = byId("lv-result-next");
+  if (lvNextBtn) {
+    lvNextBtn.addEventListener("click", () => {
+      const next = state.level.index + 1;
+      if (next >= ATOLL_LEVELS.length || !atollLevelUnlocked(next)) return;
+      startAtollLevel(next);
+    });
+  }
+
   const aj = (window.aj = window.aj || {});
   aj.ready = false;
   aj.fallback = false;
@@ -5739,6 +6575,18 @@ struct VOut { @builtin(position) pos : vec4<f32> };
     if (want !== state.rain) setRain(want);
     return state.rain;
   };
+  aj.setRainLevel = function (v) {
+    const lv = Math.max(0, Math.min(2, parseInt(v, 10) || 0));
+    setRainLevel(lv, true);
+    return state.rainLevel;
+  };
+  aj.rainInfo = function () {
+    return { on: state.rain, level: state.rainLevel, levelName: RAIN_LEVEL_NAMES[state.rainLevel] };
+  };
+  aj.thunder = function (s) {
+    playThunder(typeof s === "number" ? s : 1);
+    return true;
+  };
   aj.setCamera = function (o) {
     const r = state.renderer;
     if (!r) return;
@@ -5749,6 +6597,27 @@ struct VOut { @builtin(position) pos : vec4<f32> };
   aj.orbitBy = orbitBy;
   aj.zoomBy = zoomBy;
   aj.tiltBy = function (deg) { if (state.world) state.world.tiltNow(deg); };
+  aj.setMorph = function (on) { setMorph(on); };
+  aj.morphAt = function (x, z, h, r) {
+    if (!state.world) return null;
+    const def = T.addDeform(x, z, r || 0.72, h || 0.3);
+    if (state.level.active && Math.abs(def.h) >= 0.06) state.level.morphs += 1;
+    state.world.refreshBed(def.x, def.z, def.r + 0.1);
+    if (state.renderer) state.renderer.updateBedRegion(def.x, def.z, def.r + 0.1);
+    state.world.splash(def.x, def.z, 0.5);
+    return { x: def.x, z: def.z, h: def.h, r: def.r };
+  };
+  aj.morphInfo = function () {
+    return { enabled: state.morph, count: T.deforms.length, deforms: T.deforms.map((d) => ({ x: d.x, z: d.z, r: d.r, h: d.h })) };
+  };
+  aj.levels = ATOLL_LEVELS;
+  aj.CONFIG = CFG;
+  aj.openLevels = openAtollLevels;
+  aj.startLevel = startAtollLevel;
+  aj.finishLevel = finishAtollLevel;
+  aj.mission = () => ({ index: state.level.index, active: state.level.active, time: state.level.time, morphs: state.level.morphs });
+  Object.defineProperty(aj, "progress", { get: () => atollProgress });
+  aj.resetProgress = () => { atollProgress = blankAtollProgress(); selectedAtollLevel = 0; saveAtollProgress(); renderAtollCards(); };
   aj.reset = resetAll;
   aj.pause = togglePause;
   aj.pick = pick;

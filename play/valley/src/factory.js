@@ -741,7 +741,275 @@ export function createFactory() {
   roofBeacon.position.set(26, 12.7, -10);
   group.add(roofBeacon);
 
+  /* ------------------------- work-order quest props ------------------------- */
+  const questAmber = new THREE.MeshStandardMaterial({
+    color: 0xffc46b, emissive: 0xff8a2a, emissiveIntensity: 1.0, roughness: 0.35, metalness: 0.45,
+  });
+
+  // Kiosk screen: redraws its status text when the quest advances.
+  const kioskCanvas = document.createElement('canvas');
+  kioskCanvas.width = 512;
+  kioskCanvas.height = 360;
+  const kioskCtx = kioskCanvas.getContext('2d');
+  const kioskTex = new THREE.CanvasTexture(kioskCanvas);
+  kioskTex.colorSpace = THREE.SRGBColorSpace;
+  const drawKioskScreen = (mode = 'idle') => {
+    const c = kioskCtx;
+    c.fillStyle = '#050e16';
+    c.fillRect(0, 0, 512, 360);
+    c.strokeStyle = '#ffb457';
+    c.lineWidth = 8;
+    c.strokeRect(10, 10, 492, 340);
+    c.fillStyle = 'rgba(255,180,87,0.14)';
+    c.fillRect(24, 24, 464, 64);
+    c.fillStyle = '#ffd7a0';
+    c.font = '600 22px "Bahnschrift", "Microsoft YaHei", sans-serif';
+    c.fillText('WORK ORDER · LINE 04', 40, 62);
+    c.fillStyle = '#fff3dd';
+    c.font = '700 64px "Bahnschrift", sans-serif';
+    c.fillText('WO-2049-07', 40, 148);
+    c.fillStyle = '#ffc46b';
+    c.font = '600 34px "Microsoft YaHei", sans-serif';
+    c.fillText('金工件试运行', 40, 206);
+    c.fillStyle = mode === 'done' ? '#8ef0a8' : mode === 'active' ? '#ffd36b' : '#7fe7ff';
+    c.font = '600 26px "Microsoft YaHei", sans-serif';
+    c.fillText(
+      mode === 'done' ? '● 已完成 · 验收通过'
+        : mode === 'active' ? '● 执行中 · 请按指引操作'
+          : '● 待接取 · 点击此处',
+      40, 258,
+    );
+    c.fillStyle = 'rgba(200,230,245,0.55)';
+    c.font = '20px "Consolas", monospace';
+    c.fillText('TAP TO ACCEPT  /  CAPACITY 120 PCS', 40, 308);
+    kioskTex.needsUpdate = true;
+  };
+  drawKioskScreen('idle');
+
+  const kiosk = new THREE.Group();
+  kiosk.position.set(10.8, 0, 14.6);
+  {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.95, 0.5, 12), darkSteel);
+    base.position.y = 0.25;
+    base.castShadow = true;
+    kiosk.add(base);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 0.18), steel);
+    post.position.y = 1.55;
+    post.castShadow = true;
+    kiosk.add(post);
+    const head = new THREE.Group();
+    head.position.y = 3.0;
+    head.rotation.x = -0.14;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.9, 0.26), darkSteel);
+    frame.castShadow = true;
+    head.add(frame);
+    const screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.42, 1.62),
+      new THREE.MeshBasicMaterial({ map: kioskTex, toneMapped: false }),
+    );
+    screen.position.z = 0.14;
+    head.add(screen);
+    kiosk.add(head);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), steel);
+    mast.position.y = 4.15;
+    kiosk.add(mast);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), questAmber);
+    lamp.position.y = 4.55;
+    kiosk.add(lamp);
+  }
+  group.add(kiosk);
+
+  // Line control console near the front bay.
+  const controlCanvas = document.createElement('canvas');
+  controlCanvas.width = 384;
+  controlCanvas.height = 160;
+  const controlCtx = controlCanvas.getContext('2d');
+  const controlTex = new THREE.CanvasTexture(controlCanvas);
+  controlTex.colorSpace = THREE.SRGBColorSpace;
+  controlCtx.fillStyle = '#040c12';
+  controlCtx.fillRect(0, 0, 384, 160);
+  controlCtx.strokeStyle = '#7fe7ff';
+  controlCtx.lineWidth = 4;
+  controlCtx.strokeRect(6, 6, 372, 148);
+  controlCtx.fillStyle = '#7fe7ff';
+  controlCtx.font = '600 26px "Bahnschrift", sans-serif';
+  controlCtx.fillText('LINE CONTROL', 20, 44);
+  controlCtx.fillStyle = '#8ef0a8';
+  controlCtx.font = '600 22px "Microsoft YaHei", sans-serif';
+  controlCtx.fillText('● READY · 待加急', 20, 88);
+  controlCtx.fillStyle = 'rgba(180,230,245,0.55)';
+  controlCtx.font = '16px "Consolas", monospace';
+  controlCtx.fillText('TAKT 2.6s   OEE 94.2%', 20, 126);
+  controlTex.needsUpdate = true;
+
+  const consoleGroup = new THREE.Group();
+  consoleGroup.position.set(-7, 0, 10.6);
+  {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.15, 1.0), steel);
+    body.position.y = 0.58;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    consoleGroup.add(body);
+    const panel = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.95, 0.78),
+      new THREE.MeshBasicMaterial({ map: controlTex, toneMapped: false }),
+    );
+    panel.position.set(0, 1.12, 0.51);
+    consoleGroup.add(panel);
+    const button = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.19, 0.19, 0.1, 14),
+      new THREE.MeshStandardMaterial({ color: 0xffb457, emissive: 0xff7a1a, emissiveIntensity: 1.4 }),
+    );
+    button.rotation.x = Math.PI / 2;
+    button.position.set(0.78, 0.66, 0.53);
+    consoleGroup.add(button);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 1.1), questAmber);
+    trim.position.y = 1.16;
+    consoleGroup.add(trim);
+  }
+  group.add(consoleGroup);
+
+  // The special golden workpiece that travels the line during the quest.
+  const goldenMat = new THREE.MeshStandardMaterial({
+    color: 0xffd15a, emissive: 0xff8f1a, emissiveIntensity: 0.9, roughness: 0.28, metalness: 0.85,
+  });
+  const goldenPart = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.72, 1.0), goldenMat);
+  goldenPart.position.set(-26.5, 1.8, 4);
+  goldenPart.visible = false;
+  goldenPart.castShadow = true;
+  group.add(goldenPart);
+
   setShadows(group);
+
+  /* ------------------------- quest markers & sparks ------------------------- */
+  const makeQuestLabel = (text) => {
+    const texture = makeCanvasTexture(512, 128, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      const r = 24;
+      ctx.beginPath();
+      ctx.moveTo(r, 8);
+      ctx.lineTo(w - r, 8);
+      ctx.quadraticCurveTo(w - 8, 8, w - 8, r);
+      ctx.lineTo(w - 8, h - r);
+      ctx.quadraticCurveTo(w - 8, h - 8, w - r, h - 8);
+      ctx.lineTo(r, h - 8);
+      ctx.quadraticCurveTo(8, h - 8, 8, h - r);
+      ctx.lineTo(8, r);
+      ctx.quadraticCurveTo(8, 8, r, 8);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(5,13,20,0.9)';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffc46b';
+      ctx.stroke();
+      ctx.fillStyle = '#ffe2b0';
+      ctx.font = '600 44px "Microsoft YaHei", "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, w / 2, h / 2 + 3);
+    });
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: texture, transparent: true, depthTest: false, depthWrite: false,
+    }));
+    sprite.scale.set(7.6, 1.9, 1);
+    sprite.renderOrder = 40;
+    return sprite;
+  };
+
+  const QUEST_ORDER = ['order', 'hopper', 'panel', 'outfeed'];
+  const QUEST_LABELS = {
+    order: '1 · 接取工单', hopper: '2 · 确认原料', panel: '3 · 产线加急', outfeed: '4 · 验收成品',
+  };
+  const questTargets = {};
+  const questHits = [];
+  const addQuestTarget = (key, pos, radius) => {
+    const marker = new THREE.Group();
+    marker.position.set(pos[0], pos[1], pos[2]);
+    marker.visible = false;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.75, 0.055, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.85, depthTest: false }),
+    );
+    ring.rotation.x = Math.PI / 2;
+    marker.add(ring);
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.3, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xff9a2e, emissiveIntensity: 1.6, roughness: 0.3 }),
+    );
+    gem.position.y = 1.1;
+    marker.add(gem);
+    const label = makeQuestLabel(QUEST_LABELS[key]);
+    label.position.y = 2.15;
+    marker.add(label);
+    group.add(marker);
+    const hit = new THREE.Mesh(
+      new THREE.SphereGeometry(radius, 12, 10),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false }),
+    );
+    hit.position.set(pos[0], pos[1], pos[2]);
+    hit.userData.quest = key;
+    hit.userData.enabled = false;
+    group.add(hit);
+    questHits.push(hit);
+    questTargets[key] = { marker, ring, gem, label, hit, baseY: pos[1] };
+  };
+  addQuestTarget('order', [10.8, 4.2, 14.6], 2.2);
+  addQuestTarget('hopper', [-28.2, 4.4, 4], 2.2);
+  addQuestTarget('panel', [-7, 1.9, 10.6], 1.8);
+  addQuestTarget('outfeed', [27.2, 2.0, 4], 2.2);
+
+  const questSparks = createSparks({
+    count: 96,
+    origin: new THREE.Vector3(27, 2.3, 4),
+    power: 5.6,
+    color: 0xffd36b,
+  });
+  questSparks.points.visible = false;
+  group.add(questSparks.points);
+
+  let lineMode = 'run';
+  let lineMotion = 0;
+  let celebrateTimer = 0;
+  let goldenX = -26.5;
+  let goldenMoving = false;
+
+  function setLineMode(mode) {
+    if (!['run', 'boost', 'pause'].includes(mode)) return lineMode;
+    lineMode = mode;
+    drawDash();
+    return lineMode;
+  }
+
+  function setQuestStep(step) {
+    for (let i = 0; i < QUEST_ORDER.length; i++) {
+      const key = QUEST_ORDER[i];
+      const target = questTargets[key];
+      const active = step < 0 ? key === 'order' : step === i;
+      target.marker.visible = active;
+      target.hit.userData.enabled = active;
+    }
+    drawKioskScreen(step >= 4 ? 'done' : step >= 0 ? 'active' : 'idle');
+  }
+
+  function dropGoldenPart() {
+    goldenPart.visible = true;
+    goldenPart.userData.ready = false;
+    goldenMoving = true;
+    goldenX = -26.5;
+    goldenPart.position.set(goldenX, 1.8, 4);
+  }
+
+  function celebrate() {
+    celebrateTimer = 2.8;
+    questSparks.points.visible = true;
+  }
+
+  function grantReward() {
+    produced += 120;
+    drawDash();
+  }
 
   const beltOffset = { x: 0 };
   const tempVec = new THREE.Vector3();
@@ -780,15 +1048,18 @@ export function createFactory() {
   };
 
   function update(time, dt, night) {
+    const rate = lineMode === 'pause' ? 0 : lineMode === 'boost' ? 1.6 : 1;
+    lineMotion += dt * rate;
+    const motion = lineMotion;
     // indexing conveyor: advance, then dwell while the robots pick
     const TAKT = 2.6;
     const STEP = 4.8;
-    const beltPhase = (time % TAKT) / TAKT;
+    const beltPhase = (motion % TAKT) / TAKT;
     const advancing = beltPhase < 0.66;
     const beltAdvance = advancing ? ease(beltPhase / 0.66) : 1;
-    const beltDistance = Math.floor(time / TAKT) * STEP + STEP * beltAdvance;
+    const beltDistance = Math.floor(motion / TAKT) * STEP + STEP * beltAdvance;
     beltTex.offset.x = -(beltDistance / STEP) * 0.55;
-    for (const roller of rollers) roller.rotation.x -= dt * (advancing ? 3.1 : 0.2);
+    for (const roller of rollers) roller.rotation.x -= dt * rate * (advancing ? 3.1 : 0.2);
 
     for (let i = 0; i < workpieces.length; i++) {
       const piece = workpieces[i];
@@ -799,13 +1070,13 @@ export function createFactory() {
       const dropOut = x > 25 ? Math.min(1, (x - 25) / 2.4) * 1.5 : 0;
       piece.position.y = 1.82 + dropIn - dropOut;
       piece.scale.setScalar(Math.max(0.001, fade));
-      piece.rotation.y += dt * 0.2;
+      piece.rotation.y += dt * rate * 0.2;
     }
 
     // robots stay in lockstep with the conveyor takt
     for (let i = 0; i < robots.length; i++) {
       const r = robots[i];
-      const c = ((time / r.period + r.offset) % 1 + 1) % 1;
+      const c = ((motion / r.period + r.offset) % 1 + 1) % 1;
       const pose = samplePose(c);
       r.swivel.rotation.y = pose.s;
       r.shoulder.rotation.z = pose.sh;
@@ -819,17 +1090,17 @@ export function createFactory() {
     }
 
     // CNC: rapid approach, cutting dwell with sparks, retract + part outfeed
-    const cncCycle = (time * 0.13) % 1;
+    const cncCycle = (motion * 0.13) % 1;
     const cutting = cncCycle > 0.28 && cncCycle < 0.72;
     const cncPlunge = cncCycle < 0.28
       ? ease(cncCycle / 0.28)
       : cncCycle < 0.72 ? 1 : 1 - ease((cncCycle - 0.72) / 0.28);
     spindle.position.y = 3.2 - cncPlunge * 1.05;
-    spindle.rotation.y += dt * (7 + cncPlunge * 18);
-    cncPart.rotation.y += dt * 0.4;
-    cncSparks.points.visible = cutting;
-    if (cutting) cncSparks.update(dt);
-    const outK = ((time * 0.13 + 0.72) % 1);
+    spindle.rotation.y += dt * rate * (7 + cncPlunge * 18);
+    cncPart.rotation.y += dt * rate * 0.4;
+    cncSparks.points.visible = cutting && rate > 0;
+    if (cutting && rate > 0) cncSparks.update(dt);
+    const outK = ((motion * 0.13 + 0.72) % 1);
     cncOutPart.position.z = 3.15 + ease(Math.min(1, outK / 0.5)) * 1.05;
     cncOutPart.position.y = 1.63 - Math.max(0, (outK - 0.5)) * 1.4;
     cncOutPart.scale.setScalar(outK > 0.62 ? Math.max(0.001, 1 - (outK - 0.62) / 0.2) : 1);
@@ -839,10 +1110,10 @@ export function createFactory() {
     }
 
     // press: stroke + dwell, then eject a formed part onto the tray
-    const pressCycle = (time * 0.55) % 1;
+    const pressCycle = (motion * 0.55) % 1;
     const stroke = pressCycle < 0.5 ? pressCycle * 2 : (1 - pressCycle) * 2;
     ram.position.y = 5.15 - Math.sin(stroke * Math.PI) * 2.25;
-    const eject = ((time * 0.55 + 0.38) % 1);
+    const eject = ((motion * 0.55 + 0.38) % 1);
     const ejectK = ease(Math.min(1, eject / 0.55));
     pressPart.position.z = 1.9 + ejectK * 1.6;
     pressPart.position.y = 1.18 + Math.sin(Math.min(1, eject / 0.3) * Math.PI) * 0.1;
@@ -856,10 +1127,10 @@ export function createFactory() {
     }
 
     // gantry crane: traverse + lower/lift cycle carrying a crate
-    crane.position.x = Math.sin(time * 0.11) * 18;
-    trolley.position.z = Math.sin(time * 0.42 + 1.2) * 7.5;
-    trolley.position.y = 8.95 + Math.sin(time * 0.8) * 0.12;
-    const craneCycle = (time * 0.05) % 1;
+    crane.position.x = Math.sin(motion * 0.11) * 18;
+    trolley.position.z = Math.sin(motion * 0.42 + 1.2) * 7.5;
+    trolley.position.y = 8.95 + Math.sin(motion * 0.8) * 0.12;
+    const craneCycle = (motion * 0.05) % 1;
     let reach;
     if (craneCycle < 0.24) reach = 2.6;
     else if (craneCycle < 0.4) reach = lerpNum(2.6, 6.85, ease((craneCycle - 0.24) / 0.16));
@@ -871,19 +1142,19 @@ export function createFactory() {
     hook.position.y = -reach;
     hookBlock.position.y = -reach + 0.32;
     hangingCrate.position.y = -reach - 1.05;
-    hangingCrate.rotation.z = Math.sin(time * 0.9) * 0.035;
-    hook.rotation.z = Math.sin(time * 1.1) * 0.12;
+    hangingCrate.rotation.z = Math.sin(motion * 0.9) * 0.035;
+    hook.rotation.z = Math.sin(motion * 1.1) * 0.12;
 
     // AGV pallet shuttle
-    agvT = (agvT + dt * 0.02) % 1;
+    agvT = (agvT + dt * rate * 0.02) % 1;
     const agvP = agvCurve.getPointAt(agvT, agvPoint);
     const agvTan = agvCurve.getTangentAt(agvT, agvTangent);
-    agv.position.set(agvP.x, 0.02 + Math.sin(time * 2.4) * 0.01, agvP.z);
+    agv.position.set(agvP.x, 0.02 + Math.sin(motion * 2.4) * 0.01, agvP.z);
     const agvHeading = Math.atan2(agvTan.x, agvTan.z);
     let agvDelta = agvHeading - agv.rotation.y;
     agvDelta = Math.atan2(Math.sin(agvDelta), Math.cos(agvDelta));
     agv.rotation.y += agvDelta * Math.min(1, dt * 3.2);
-    for (const wheel of agv.userData.wheels) wheel.rotation.x -= dt * 3.4;
+    for (const wheel of agv.userData.wheels) wheel.rotation.x -= dt * rate * 3.4;
     agv.userData.beacon.material.emissiveIntensity = 0.8 + (Math.sin(time * 6) * 0.5 + 0.5) * 3.2;
 
     sparks.update(dt);
@@ -899,10 +1170,38 @@ export function createFactory() {
     lampMat.emissiveIntensity = 0.7 + night * 1.6;
     skylightMat.emissiveIntensity = 0.35 + night * 0.55;
 
-    if (time - lastDash > 0.5) {
+    // golden workpiece riding the indexing conveyor during the work-order quest
+    if (goldenMoving) {
+      goldenX += dt * rate * 9;
+      if (goldenX >= 27.2) {
+        goldenX = 27.2;
+        goldenMoving = false;
+        goldenPart.userData.ready = true;
+      }
+      goldenPart.position.set(goldenX, 1.8 + Math.sin(time * 3.2) * 0.05, 4);
+      goldenPart.rotation.y += dt * rate * 1.1;
+      goldenMat.emissiveIntensity = 0.9 + Math.sin(time * 4.5) * 0.35;
+    }
+    if (celebrateTimer > 0) {
+      celebrateTimer -= dt;
+      questSparks.update(dt);
+      if (celebrateTimer <= 0) questSparks.points.visible = false;
+    }
+
+    // pulsing guide markers for the current quest step
+    for (const key of QUEST_ORDER) {
+      const target = questTargets[key];
+      if (!target.marker.visible) continue;
+      target.ring.rotation.z += dt * 0.9;
+      target.gem.rotation.y += dt * 1.8;
+      target.gem.position.y = 1.1 + Math.sin(time * 2.6) * 0.14;
+      target.marker.position.y = target.baseY + Math.sin(time * 1.6) * 0.06;
+    }
+
+    if (motion - lastDash > 0.5) {
       produced += 1;
       drawDash();
-      lastDash = time;
+      lastDash = motion;
     }
     idlePerson(operator, time);
     idlePerson(inspector, time + 1.7);
@@ -937,11 +1236,11 @@ export function createFactory() {
     c.fillText('OUTPUT / SHIFT', 24, 126);
     c.fillStyle = '#ffc46b';
     c.font = 'bold 17px Consolas, monospace';
-    c.fillText('TAKT 2.6s', 336, 62);
+    c.fillText(lineMode === 'pause' ? 'TAKT  --' : lineMode === 'boost' ? 'TAKT 1.6s' : 'TAKT 2.6s', 336, 62);
     c.fillStyle = '#7ddf9a';
     c.fillText('OEE 94.2%', 336, 92);
-    c.fillStyle = '#6fe3ff';
-    c.fillText('LINE 04 RUN', 336, 122);
+    c.fillStyle = lineMode === 'pause' ? '#ff9a7a' : lineMode === 'boost' ? '#ffd36b' : '#6fe3ff';
+    c.fillText(lineMode === 'pause' ? 'LINE 04 HOLD' : lineMode === 'boost' ? 'LINE 04 BOOST' : 'LINE 04 RUN', 336, 122);
     dashTex.needsUpdate = true;
   };
   drawDash();
@@ -965,5 +1264,31 @@ export function createFactory() {
   inspector.rotation.y = Math.PI + 0.4;
   group.add(inspector);
 
-  return { group, update, debug: { agv, crane, hopper } };
+  setQuestStep(-1);
+
+  return {
+    group,
+    update,
+    setLineMode,
+    setQuestStep,
+    dropGoldenPart,
+    celebrate,
+    grantReward,
+    get lineStatus() {
+      return {
+        mode: lineMode,
+        rate: lineMode === 'pause' ? 0 : lineMode === 'boost' ? 1.6 : 1,
+        motion: +lineMotion.toFixed(2),
+        produced,
+      };
+    },
+    get goldenReady() { return goldenPart.userData.ready === true; },
+    questTargets,
+    questHits,
+    questTargetPosition(key) {
+      const target = questTargets[key];
+      return target ? target.hit.getWorldPosition(new THREE.Vector3()) : null;
+    },
+    debug: { agv, crane, hopper, kiosk, consoleGroup, goldenPart },
+  };
 }

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -19,6 +19,7 @@
       <div class="stat-line"><span class="stat-key">坐标</span><span id="stat-pos" class="stat-val">0 / 0 / 0</span></div>
       <div class="stat-line"><span class="stat-key">群系</span><span id="stat-biome" class="stat-val">--</span></div>
       <div class="stat-line"><span class="stat-key">天气</span><span id="stat-weather" class="stat-val">晴朗</span></div>
+      <div class="stat-line"><span class="stat-key">季节</span><span id="stat-season" class="stat-val">春季</span></div>
       <div class="stat-line"><span class="stat-key">时间</span><span id="stat-clock" class="stat-val">--</span></div>
       <div class="stat-line"><span class="stat-key">区块</span><span id="stat-chunks" class="stat-val">0</span></div>
       <div class="stat-line"><span class="stat-key">画质</span><span id="stat-quality" class="stat-val">极致</span></div>
@@ -83,6 +84,15 @@
         <span id="raid-wave">第 1 / 3 波</span>
         <span id="raid-count">剩余 0</span>
       </div>
+    </div>
+
+    <div id="boss-bar" class="hidden">
+      <div class="boss-meta">
+        <span class="boss-kicker">DEEP ROCK WARDEN</span>
+        <span id="boss-name">沉岩守望者</span>
+        <span id="boss-phase">第一阶段</span>
+      </div>
+      <div class="boss-track"><div id="boss-fill"></div></div>
     </div>
   </div>
 
@@ -298,4 +308,3 @@
 </div><script src="dist/bundle.js"></script>
 </body>
 </html>
-

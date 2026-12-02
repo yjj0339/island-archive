@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
@@ -41,6 +41,24 @@
     <span>PHASE <b id="status-phase">白天</b></span>
   </div>
 
+  <section id="quest" class="hud quest-card" aria-label="生产工单">
+    <div class="quest-head">
+      <span class="quest-tag">WORK ORDER · WO-2049-07</span>
+      <span id="quest-state">待接取</span>
+    </div>
+    <h2 id="quest-title">「金工件」试运行</h2>
+    <ol id="quest-steps">
+      <li><i>1</i><span>接取试运行工单</span></li>
+      <li><i>2</i><span>确认原料入线</span></li>
+      <li><i>3</i><span>产线切至加急</span></li>
+      <li><i>4</i><span>验收下线成品</span></li>
+    </ol>
+    <div class="quest-bar"><span id="quest-fill"></span></div>
+    <p id="quest-hint">点击厂区门口发光的工单牌接取任务</p>
+  </section>
+
+  <div id="quest-toast" class="quest-toast" role="status"></div>
+
   <nav class="hud dock" aria-label="场景导航">
     <button class="view-btn active" data-view="overview"><span class="key">1</span>全景</button>
     <button class="view-btn" data-view="factory"><span class="key">2</span>智能工厂</button>
@@ -48,9 +66,14 @@
     <button class="view-btn" data-view="mall"><span class="key">4</span>山谷商场</button>
     <button class="view-btn" data-view="river"><span class="key">5</span>溪流木桥</button>
     <button class="view-btn" data-view="mine"><span class="key">6</span>废弃矿场</button>
+    <button class="view-btn" data-view="nightwalk"><span class="key">7</span>矿工夜路</button>
   </nav>
 
   <div class="hud actions">
+    <button id="quest-btn" class="action-btn" title="生产工单">
+      <span class="quest-icon">◆</span>
+      <span class="action-text"><b>生产工单</b><small>任务指引</small></span>
+    </button>
     <button id="phase-btn" class="action-btn" title="切换昼夜">
       <span class="dot"></span>
       <span class="action-text"><b id="phase-label">白天</b><small>昼夜循环</small></span>
@@ -68,4 +91,3 @@
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
-
